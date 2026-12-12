@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement]
 permissions:
   contents: read
 concurrency:
@@ -63,4 +63,4 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs
+          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs

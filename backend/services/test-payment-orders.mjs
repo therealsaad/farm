@@ -10,7 +10,7 @@ export function assertTestOrderMode(){
 }
 function parseId(value){if(typeof value!=='string'||!objectId.test(value))throw fail(400,'Invalid identifier');return new ObjectId(value);}
 function requireTestDb(db){assertTestOrderMode();if(db.databaseName!=='funfarm_v2')throw Error('Unexpected database');}
-function toPublic(o){return {id:String(o._id),reservationId:String(o.reservationId),provider:o.provider,providerOrderId:o.providerOrderId,mode:o.mode,amountPaise:o.amountPaise,currency:o.currency,status:o.status,holdExpiresAt:o.holdExpiresAt,createdAt:o.createdAt};}
+function toPublic(o,state=null){return {id:String(o._id),reservationId:String(o.reservationId),provider:o.provider,providerOrderId:o.providerOrderId,mode:o.mode,amountPaise:o.amountPaise,currency:o.currency,status:state?.status??o.status,resolution:state?.resolution??o.resolution,holdExpiresAt:o.holdExpiresAt,createdAt:o.createdAt};}
 export async function createTestPaymentOrder(client,db,guestId,input){
  requireTestDb(db);
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['reservationId','requestId'].includes(k)))throw fail(400,'Only reservationId and requestId are accepted');
@@ -45,7 +45,8 @@ export async function createTestPaymentOrder(client,db,guestId,input){
     await orders.insertOne(order,opts);
    }
    if(!prior)await requests.insertOne({guestId:guest,requestId,reservationId,orderId:order._id,createdAt:new Date(now)},opts);
-   return {created,order:toPublic(order)};
+   const state=await db.collection('test_payment_states').findOne({orderId:order._id},opts);
+   return {created,order:toPublic(order,state)};
   },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});
  }finally{await session.endSession();}
 }
@@ -53,5 +54,6 @@ export async function readTestPaymentOrder(db,guestId,orderId){
  requireTestDb(db);
  const order=await db.collection('test_payment_orders').findOne({_id:parseId(orderId),guestId:parseId(String(guestId)),mode:'test'});
  if(!order)throw fail(404,'Order not found');
- return toPublic(order);
+ const state=await db.collection('test_payment_states').findOne({orderId:order._id});
+ return toPublic(order,state);
 }

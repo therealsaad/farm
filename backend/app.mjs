@@ -5,6 +5,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {holdReservation} from './services/reservations.mjs';
 import {assertTestOrderMode,createTestPaymentOrder,readTestPaymentOrder} from './services/test-payment-orders.mjs';
 import {WEBHOOK_PATH,MAX_WEBHOOK_BYTES,validateTestWebhookSecret,verifyTestWebhook} from './providers/payments/test-webhook.mjs';
+import {settleVerifiedTestEvent} from './services/test-payment-settlement.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -17,10 +18,11 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
+ if(enableTestSettlement&&(!enableTestPayments||testWebhookSecret===null||!client))throw Error('Test settlement requires isolated test payments, webhook secret and database client');
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -42,8 +44,11 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
    next();
   },express.raw({type:'application/json',limit:MAX_WEBHOOK_BYTES,inflate:false}),wrap(async(req,res)=>{
    assertTestOrderMode();
-   verifyTestWebhook({rawBody:req.body,timestamp:singleHeader(req,'x-funfarm-timestamp'),signature:singleHeader(req,'x-funfarm-signature'),secret:testWebhookSecret});
-   // Verification is not settlement. No order/reservation/event ledger writes here.
+   const event=verifyTestWebhook({rawBody:req.body,timestamp:singleHeader(req,'x-funfarm-timestamp'),signature:singleHeader(req,'x-funfarm-signature'),secret:testWebhookSecret});
+   if(enableTestSettlement){
+    const outcome=await settleVerifiedTestEvent(client,db,event);
+    return res.json({success:true,mode:'test',verified:true,processed:true,...outcome});
+   }
    res.json({success:true,mode:'test',verified:true,processed:false});
   }));
  }
