@@ -2,13 +2,21 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding]
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  payment-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs tests/unit/test-cancellation-policy.test.mjs
   web:
     runs-on: ubuntu-latest
     steps:
@@ -21,6 +29,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm test:payment-webhook-http
       - run: pnpm exec tsc --noEmit
       - run: pnpm build
   database:
@@ -54,4 +63,4 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs
+          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs

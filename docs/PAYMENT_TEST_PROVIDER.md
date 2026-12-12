@@ -1,0 +1,7 @@
+# Task 2.2a — free offline test provider
+
+No external platform, provider account, API key, card number or subscription. This adapter has a test-only guard checked on creation and every operation. It is not imported by the HTTP app and has no public route. Run `pnpm demo:payments` for a synthetic happy-path demonstration, or `pnpm test:payments` for state-machine and provider tests.
+
+Contract: createOrder({reservation,requestId,now}) derives integer INR paise from the trusted reservation domain; getOrder(orderId) returns a snapshot; simulate(orderId,type) produces an event with internal IDs and fixed amount; replay(eventId) returns the original event unchanged. One order per reservation quote; reusing a request key for another quote is rejected. One attempt per order. Valid simulated transitions: created to authorized/captured/failed; authorized to captured/failed; captured to fully refunded. The domain reducer separately handles delayed delivery and late capture reconciliation. Simulator events do not claim real provider authenticity.
+
+Everything is in-memory, process-local and ephemeral. No live checkout, persisted payment order, signature verification, booking confirmation, refund execution or live database change. The CLI prints synthetic domain state only. Next: authenticated server-side order service, ownership/expiry validation, MongoDB unique constraints and durable order lifecycle; later signed webhook processing, transactional outbox and approved test checkout. Do not expose this simulator to production traffic.

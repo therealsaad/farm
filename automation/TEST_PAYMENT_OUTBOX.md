@@ -1,0 +1,7 @@
+# n8n test payment outbox contract (Task 2.5)
+
+Only synthetic local test events, never real bookings. Producer commits test_payment_states, reservation state, test_payment_events and test_outbox_events in one majority transaction. The separate test_outbox_events collection has unique eventId and pending-status index. It is not the production outbox_events collection.
+
+Envelope: eventId (provider event ID plus effect type), type (test.booking.confirmed | test.payment.reconciliation_required | test.payment.refunded), entityId (reservation ObjectId), mode=test, status=pending, createdAt and payload {schemaVersion:1, mode:test, reservationId, orderId, paymentStatus, reservationStatus, resolution}. No guest name, contact details, payment secret, raw webhook or card data.
+
+Future n8n relay must read only committed pending records, lease claims with expiry, send signed authenticated server-to-server requests, deduplicate by eventId at receiver, retry failures and preserve delivery history. In a test workflow, enforce mode=test and type prefix test., use only a test sink, and never send customer notifications, initiate refunds or trigger real booking workflows. Do not give n8n direct write access to reservation/payment collections. No n8n deployment, network dispatch, consumer, lease worker or live automation is included in Task 2.5; those belong to milestone 7. This contract is the producer-side integration point.
