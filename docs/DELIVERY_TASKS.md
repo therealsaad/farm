@@ -1,0 +1,51 @@
+# FunFarm 2.0 — incremental delivery plan
+
+One scoped change at a time. Each item has a code review, targeted automated tests and explicit readiness result. Do not auto-merge or deploy a failing or unverified change.
+
+## 1. Backend verification (PR #2)
+- [x] Prior CI: frozen install, TypeScript, Next build and Mongo replica-set integration/API tests passed.
+- [ ] Re-run after additional session hash/expiry/revocation, owner isolation and draft inventory tests, session restoration race fix and consistent expired-hold display.
+- [ ] Verify same-origin browser cookie forwarding on staging; review migration and security blockers before production.
+
+## 2. Payments (separate PRs)
+- [ ] 2.1 Pure domain state transitions and invariants; tests for exact INR paise, expiry, duplicate events and late captures.
+- [ ] 2.2 Test-mode provider adapter and server-owned checkout orders; no live charges.
+- [ ] 2.3 Raw-body signature verification, idempotent webhook transaction, reservation/property locking and outbox.
+- [ ] 2.4 Checkout UI, failure/retry, reconciliation and refunds (approved policies, no automatic live money movement without verification).
+
+## 3. Property onboarding
+- [ ] 3.1 Owner application, privileged review and audit.
+- [ ] 3.2 Owner-scoped draft creation/edit and validation.
+- [ ] 3.3 Verified photo upload and moderation.
+- [ ] 3.4 Publish/suspend workflow, search filters, availability and reviews.
+
+## 4. AI concierge
+- [ ] 4.1 Read-only live inventory search tools with deterministic filters.
+- [ ] 4.2 Model provider, streaming, grounded responses, abuse protection.
+- [ ] 4.3 English/Hindi/Marathi localization.
+- [ ] 4.4 Voice input/output and evaluation. Never invent availability or confirm payments.
+
+## 5. Cinematic UI
+- [ ] 5.1 Accessible visual tokens and responsive shell.
+- [ ] 5.2 Homepage and discovery.
+- [ ] 5.3 Property detail, reservation and checkout.
+- [ ] 5.4 Customer, owner and platform dashboards.
+
+## 6. Motion
+- [ ] 6.1 Reusable Motion transitions and reduced-motion support.
+- [ ] 6.2 Selected GSAP cinematic sequence with performance budget.
+- [ ] 6.3 Rive branded illustration; optional lazy-loaded 3D only when useful.
+
+## 7. n8n
+- [ ] 7.1 Transactional outbox delivery with signed webhooks, retries and deduplication.
+- [ ] 7.2 Test workflow exports for booking notifications and owner alerts.
+- [ ] 7.3 Reminders, reports, observability and failure recovery.
+
+## 8. Release
+- [ ] Live Atlas initialization and scoped credentials; rotate exposed credentials, migrate accounts and data.
+- [ ] Email verification, password recovery, MFA for privileged roles, security/abuse review.
+- [ ] Staging browser E2E, load/backup/restore, accessibility, monitoring.
+- [ ] Merchant/provider onboarding and authorized production configuration.
+- [ ] Explicit production release decision after all gates pass.
+
+Talkora is out of scope. This document tracks source changes, not live service availability.

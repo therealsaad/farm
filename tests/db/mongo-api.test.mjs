@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import mongoose from 'mongoose';
 import {connectMongo} from '../../backend/db/mongo-foundation.mjs';
 import {createApp} from '../../backend/app.mjs';
@@ -12,7 +12,7 @@ test('MongoDB API: sessions, user isolation, live inventory and unpaid holds',as
  const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  const url='http://127.0.0.1:'+server.address().port;
  const emails=[randomUUID()+'@example.invalid',randomUUID()+'@example.invalid'];
- const ids=[],propertyId=new mongoose.mongo.ObjectId();
+ const ids=[],propertyId=new mongoose.mongo.ObjectId(),otherPropertyId=new mongoose.mongo.ObjectId();
  async function call(path,method='GET',body,cookie,requestOrigin=origin){
   const res=await fetch(url+'/api'+path,{method,headers:{origin:requestOrigin,'content-type':'application/json',...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   return {status:res.status,body:await res.json(),setCookie:res.headers.get('set-cookie')};
@@ -26,13 +26,20 @@ test('MongoDB API: sessions, user isolation, live inventory and unpaid holds',as
   assert.match(one.setCookie,/HttpOnly/i);assert.match(one.setCookie,/SameSite=Lax/i);
   const c1=one.setCookie.split(';')[0],c2=two.setCookie.split(';')[0];
   for(const u of [one.body.user,two.body.user])ids.push(new mongoose.mongo.ObjectId(u.id));
+  const rawToken=c1.split('=')[1],digest=createHash('sha256').update(rawToken).digest('hex');
+  const stored=await db.collection('sessions').findOne({tokenHash:digest});
+  assert.ok(stored);assert.equal(stored.token,undefined);assert.equal(await db.collection('sessions').countDocuments({tokenHash:rawToken}),0);
   assert.equal((await call('/auth/verify')).status,401);
   assert.equal((await call('/auth/verify','GET',undefined,c1)).body.user.id,one.body.user.id);
   assert.equal((await call('/management','GET',undefined,c1)).status,403);
   assert.equal((await call('/profile','PATCH',{role:'superadmin'},c1)).status,400);
   assert.equal((await call('/profile','PATCH',{name:'Updated Name',role:'superadmin'},c1)).body.user.role,'user');
   await db.collection('properties').insertOne({_id:propertyId,ownerId:ids[0],slug:'api-'+randomUUID(),name:'API test property',city:'Test',status:'published',maxGuests:5,hourlyRatePaise:150000});
-  assert.ok((await call('/properties')).body.properties.some(p=>p._id===String(propertyId)));
+  const hiddenSlug='draft-'+randomUUID();
+  await db.collection('properties').insertOne({_id:otherPropertyId,ownerId:ids[1],slug:hiddenSlug,name:'Other owner draft',city:'Test',status:'draft',maxGuests:5,hourlyRatePaise:150000});
+  const catalog=(await call('/properties')).body.properties;
+  assert.ok(catalog.some(p=>p._id===String(propertyId)));assert.ok(!catalog.some(p=>p._id===String(otherPropertyId)));
+  assert.equal((await call('/properties/'+hiddenSlug)).status,404);
   const start=new Date(Date.now()+86400000),end=new Date(+start+14400000);
   const input={propertyId:String(propertyId),startsAt:start.toISOString(),endsAt:end.toISOString(),guests:2,requestId:randomUUID(),quotedPaise:1,guestId:two.body.user.id};
   const hold=await call('/reservations/hold','POST',input,c1);
@@ -45,10 +52,26 @@ test('MongoDB API: sessions, user isolation, live inventory and unpaid holds',as
   assert.equal(login.status,200);
   assert.equal((await call('/auth/login','POST',{email:emails[0],password:'wrong'})).status,401);
   await db.collection('users').updateOne({_id:ids[0]},{$set:{role:'admin'}});
-  assert.equal((await call('/management','GET',undefined,login.setCookie.split(';')[0])).status,200);
+  const activeCookie=login.setCookie.split(';')[0];
+  const management=await call('/management','GET',undefined,activeCookie);
+  assert.equal(management.status,200);
+  assert.ok(management.body.properties.some(p=>p._id===String(propertyId)));
+  assert.ok(!management.body.properties.some(p=>p._id===String(otherPropertyId)));
+  await db.collection('users').updateOne({_id:ids[1]},{$set:{role:'admin'}});
+  const otherManagement=await call('/management','GET',undefined,c2);
+  assert.equal(otherManagement.status,200);
+  assert.ok(otherManagement.body.properties.some(p=>p._id===String(otherPropertyId)));
+  assert.ok(!otherManagement.body.properties.some(p=>p._id===String(propertyId)));
+  assert.equal(otherManagement.body.reservations.length,0);
+  await db.collection('users').updateOne({_id:ids[0]},{$set:{role:'user'}});
+  assert.equal((await call('/management','GET',undefined,activeCookie)).status,403);
+  await db.collection('sessions').updateMany({userId:ids[0]},{$set:{expiresAt:new Date(Date.now()-1000)}});
+  assert.equal((await call('/auth/verify','GET',undefined,activeCookie)).status,401);
+  await db.collection('users').updateOne({_id:ids[1]},{$set:{disabled:true}});
+  assert.equal((await call('/auth/verify','GET',undefined,c2)).status,401);
  }finally{
   await db.collection('reservations').deleteMany({propertyId});
-  await db.collection('properties').deleteOne({_id:propertyId});
+  await db.collection('properties').deleteMany({_id:{$in:[propertyId,otherPropertyId]}});
   await db.collection('guest_locks').deleteMany({_id:{$in:ids}});
   await db.collection('sessions').deleteMany({userId:{$in:ids}});
   await db.collection('users').deleteMany({email:{$in:emails}});

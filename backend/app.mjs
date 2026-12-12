@@ -10,6 +10,7 @@ const safeUser=u=>({id:String(u._id),name:u.name,email:u.email,role:u.role,phone
 const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res,next)).catch(next);
 const cookieName='ff_session';
 const sessionMs=24*60*60*1000;
+const effectiveReservation=(r,now)=>({...r,status:r.status==='held'&&r.holdExpiresAt<=now?'expired':r.status});
 const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -99,14 +100,14 @@ export function createApp({client,db,frontendOrigin,secureCookies=true}){
  }));
  app.get('/api/reservations',protect,wrap(async(req,res)=>{
   const list=await db.collection('reservations').find({guestId:req.user._id}).sort({createdAt:-1}).limit(100).toArray();
-  const now=new Date();res.json({success:true,reservations:list.map(r=>({...r,status:r.status==='held'&&r.holdExpiresAt<=now?'expired':r.status}))});
+  const now=new Date();res.json({success:true,reservations:list.map(r=>effectiveReservation(r,now))});
  }));
  app.get('/api/management',protect,wrap(async(req,res)=>{
   if(!['admin','superadmin'].includes(req.user.role))throw fail(403,'Management access required');
   const all=req.user.role==='superadmin',filter=all?{}:{ownerId:req.user._id};
   const properties=await db.collection('properties').find(filter,{projection:propertyFields}).limit(100).toArray();
   const reservations=await db.collection('reservations').find(all?{}:{propertyId:{$in:properties.map(p=>p._id)}}).sort({createdAt:-1}).limit(100).toArray();
-  res.json({success:true,properties,reservations});
+  const now=new Date();res.json({success:true,properties,reservations:reservations.map(r=>effectiveReservation(r,now))});
  }));
  app.use((_req,_res,next)=>next(fail(404,'Not found')));
  app.use((err,_req,res,_next)=>{const status=Number.isInteger(err.status)&&err.status>=400&&err.status<500?err.status:500;if(status===500)console.error('API error:',err.name);res.status(status).json({success:false,message:status===500?'Internal service error':err.message});});
