@@ -10,6 +10,8 @@ import {readTestCheckout,simulateTestCheckout} from './services/test-checkout.mj
 import {cancelTestReservation,resolveTestRefund,listTestPayments} from './services/test-payment-operations.mjs';
 import {assertOwnerOnboardingMode,readOwnerApplication,submitOwnerApplication,listOwnerApplications,reviewOwnerApplication} from './services/owner-onboarding.mjs';
 import {listOwnerProperties,readOwnerProperty,createOwnerProperty,updateOwnerProperty,archiveOwnerProperty} from './services/owner-properties.mjs';
+import {uploadMedia,listMedia,readMedia,moderationQueue,moderateMedia} from './services/property-media.mjs';
+import {MAX_UPLOAD_BYTES} from './services/property-image.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -22,7 +24,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -31,6 +33,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  if(enableTestOperations&&!enableTestCheckout)throw Error('Test operations require test checkout');
  if(enableOwnerOnboarding){assertOwnerOnboardingMode();if(!client)throw Error('Owner onboarding requires database client');}
  if(enableOwnerProperties&&!enableOwnerOnboarding)throw Error('Owner properties require isolated owner onboarding');
+ if(enablePropertyMedia&&!enableOwnerProperties)throw Error('Property media requires isolated owner properties');
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -216,6 +219,25 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
   app.delete('/api/owner-properties/:propertyId',protect,wrap(async(req,res)=>{
    await rate('owner-property-write:'+String(req.user._id),60);
    res.json({success:true,...await archiveOwnerProperty(client,db,req.user._id,req.params.propertyId,req.body)});
+  }));
+ }
+ app.get('/api/property-media/capabilities',protect,(_req,res)=>res.json({success:true,enabled:enablePropertyMedia}));
+ if(enablePropertyMedia){
+  app.get('/api/property-media/properties/:propertyId',protect,wrap(async(req,res)=>res.json({success:true,media:await listMedia(db,req.user._id,req.params.propertyId)})));
+  app.post('/api/property-media/properties/:propertyId',protect,wrap(async(req,_res,next)=>{
+   await rate('property-media-upload:'+String(req.user._id),30);
+   if(!['image/jpeg','image/png','image/webp'].includes(req.get('content-type')))throw fail(415,'Only JPEG, PNG and WebP accepted');
+   if(req.get('content-encoding')&&req.get('content-encoding')!=='identity')throw fail(415,'Compressed request unsupported');
+   next();
+  }),express.raw({type:['image/jpeg','image/png','image/webp'],limit:MAX_UPLOAD_BYTES,inflate:false}),wrap(async(req,res)=>{
+   const result=await uploadMedia(client,db,req.user._id,req.params.propertyId,req.body,req.get('content-type'));res.status(result.duplicate?200:201).json({success:true,...result});
+  }));
+  app.get('/api/property-media/images/:mediaId/:variant',protect,wrap(async(req,res)=>{
+   const bytes=await readMedia(db,req.user._id,req.user.role,req.params.mediaId,req.params.variant);res.set('Content-Type','image/webp');res.set('Content-Disposition','inline');res.send(bytes);
+  }));
+  app.get('/api/property-media/reviews',protect,wrap(async(req,res)=>res.json({success:true,...await moderationQueue(db,req.user._id,req.query.cursor)})));
+  app.post('/api/property-media/reviews/:mediaId',protect,wrap(async(req,res)=>{
+   await rate('property-media-review:'+String(req.user._id),60);res.json({success:true,...await moderateMedia(client,db,req.user._id,req.params.mediaId,req.body)});
   }));
  }
  app.get('/api/management',protect,wrap(async(req,res)=>{
