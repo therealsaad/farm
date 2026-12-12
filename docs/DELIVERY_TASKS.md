@@ -8,8 +8,9 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [ ] Verify same-origin browser cookie forwarding on staging; review migration and security blockers before production.
 
 ## 2. Payments (separate PRs)
-- [ ] 2.1 Implementation committed; CI verification pending. Pure domain state transitions and invariants; tests for exact INR paise, expiry, duplicate events and late captures.
-- [ ] 2.2 Test-mode provider adapter and server-owned checkout orders; no live charges.
+- [x] 2.1 CI passed. Pure domain state transitions and invariants; tests for exact INR paise, expiry, duplicate events and late captures.
+- [ ] 2.2a Offline provider adapter, simulation and contract tests; committed, CI pending.
+- [ ] 2.2b Secure server-owned checkout orders with durable persistence; separate task.
 - [ ] 2.3 Raw-body signature verification, idempotent webhook transaction, reservation/property locking and outbox.
 - [ ] 2.4 Checkout UI, failure/retry, reconciliation and refunds (approved policies, no automatic live money movement without verification).
 
