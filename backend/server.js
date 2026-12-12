@@ -11,8 +11,14 @@ try{
  if(!origin||(production&&!origin.startsWith('https://')))throw Error('Configure HTTPS FRONTEND_URL');
  const enableTestPayments=process.env.FUNFARM_ENABLE_TEST_PAYMENTS==='true';
  if(enableTestPayments){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();}
+ const enableTestWebhooks=process.env.FUNFARM_ENABLE_TEST_WEBHOOKS==='true';
+ const testWebhookSecret=enableTestWebhooks?(process.env.FUNFARM_TEST_WEBHOOK_SECRET||''):null;
+ if(enableTestWebhooks){
+  if(!enableTestPayments)throw Error('Test payments must be enabled');
+  const {validateTestWebhookSecret}=await import('./providers/payments/test-webhook.mjs');validateTestWebhookSecret(testWebhookSecret);
+ }
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret});
  const server=app.listen(Number(process.env.PORT||5000),enableTestPayments?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

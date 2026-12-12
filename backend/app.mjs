@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import {randomBytes,createHash} from 'node:crypto';
 import {holdReservation} from './services/reservations.mjs';
 import {assertTestOrderMode,createTestPaymentOrder,readTestPaymentOrder} from './services/test-payment-orders.mjs';
+import {WEBHOOK_PATH,MAX_WEBHOOK_BYTES,validateTestWebhookSecret,verifyTestWebhook} from './providers/payments/test-webhook.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -16,14 +17,37 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
+ if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
  app.use((req,res,next)=>{
   res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
+  next();
+ });
+ // A provider-to-server route has its own authentication, not browser cookies.
+ // Mount only the explicit test route before the browser Origin/JSON middleware.
+ if(testWebhookSecret!==null){
+  const singleHeader=(req,name)=>{
+   const values=[];for(let i=0;i<req.rawHeaders.length;i+=2)if(req.rawHeaders[i].toLowerCase()===name)values.push(req.rawHeaders[i+1]);
+   return values.length===1?values[0]:null;
+  };
+  app.post(WEBHOOK_PATH,(req,_res,next)=>{
+   if(req.get('origin')||req.get('cookie'))return next(fail(403,'Server-to-server webhook only'));
+   if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.get('content-type')||''))return next(fail(415,'JSON content type required'));
+   if(req.get('content-encoding')&&req.get('content-encoding').toLowerCase()!=='identity')return next(fail(415,'Compressed webhook bodies not supported'));
+   next();
+  },express.raw({type:'application/json',limit:MAX_WEBHOOK_BYTES,inflate:false}),wrap(async(req,res)=>{
+   assertTestOrderMode();
+   verifyTestWebhook({rawBody:req.body,timestamp:singleHeader(req,'x-funfarm-timestamp'),signature:singleHeader(req,'x-funfarm-signature'),secret:testWebhookSecret});
+   // Verification is not settlement. No order/reservation/event ledger writes here.
+   res.json({success:true,mode:'test',verified:true,processed:false});
+  }));
+ }
+ app.use((req,_res,next)=>{
   if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.get('origin')!==frontendOrigin)return next(fail(403,'Untrusted request origin'));
   next();
  });

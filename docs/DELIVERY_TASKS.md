@@ -10,9 +10,10 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 ## 2. Payments (separate PRs)
 - [x] 2.1 CI passed. Pure domain state transitions and invariants; tests for exact INR paise, expiry, duplicate events and late captures.
 - [x] 2.2a Offline provider adapter, simulation and contract tests; CI passed.
-- [ ] 2.3 Secure server-owned test checkout orders with durable persistence; implemented, CI pending.
-- [ ] 2.4 Raw-body signature verification, idempotent webhook transaction, reservation/property locking and outbox.
-- [ ] 2.5 Checkout UI, failure/retry, reconciliation and refunds (approved policies, no automatic live money movement without verification).
+- [x] 2.3 Secure server-owned test checkout orders with durable persistence; CI passed.
+- [ ] 2.4 Raw-body test webhook signature verification; implemented, CI pending.
+- [ ] 2.5 Idempotent webhook transaction, reservation/property locking and outbox.
+- [ ] 2.6 Checkout UI, failure/retry, reconciliation and refunds (approved policies, no automatic live money movement without verification).
 
 ## 3. Property onboarding
 - [ ] 3.1 Owner application, privileged review and audit.

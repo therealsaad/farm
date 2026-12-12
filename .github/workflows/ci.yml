@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook]
 permissions:
   contents: read
 concurrency:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs
+      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs
   web:
     runs-on: ubuntu-latest
     steps:
@@ -29,6 +29,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm test:payment-webhook-http
       - run: pnpm exec tsc --noEmit
       - run: pnpm build
   database:

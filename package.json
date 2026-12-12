@@ -10,8 +10,9 @@
     "db:init": "node backend/db/init-mongo.mjs",
     "backend:start": "node backend/server.js",
     "backend:dev": "node --watch backend/server.js",
-    "test:payments": "node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs",
-    "demo:payments": "node scripts/demo-payment.mjs"
+    "test:payments": "node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs",
+    "demo:payments": "node scripts/demo-payment.mjs",
+    "test:payment-webhook-http": "node --test tests/db/test-webhook-http.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
