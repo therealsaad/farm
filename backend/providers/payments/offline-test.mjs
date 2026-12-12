@@ -10,6 +10,13 @@ const provider='offline-test';
 const nextStates={created:['authorized','captured','failed'],authorized:['captured','failed'],failed:[],captured:['refunded'],refunded:[]};
 const validKey=value=>typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=200;
 
+// Stateless order factory for the isolated MongoDB test-order service.
+export function makeOfflineTestOrder({reservation,now}){
+ checkMode();
+ return {...createPayment({reservation,provider,orderId:'test_order_'+randomUUID(),now}),
+  mode:'test',holdExpiresAt:reservation.holdExpiresAt,createdAt:now};
+}
+
 export function createOfflineTestProvider(){
  checkMode();
  const orders=new Map(),requests=new Map(),reservationOrders=new Map(),events=new Map();
@@ -17,7 +24,7 @@ export function createOfflineTestProvider(){
   checkMode();
   assert(validKey(requestId),'Invalid idempotency key');
   // Domain validation owns pricing and hold expiry; no client amount is accepted.
-  const candidate=createPayment({reservation,provider,orderId:'test_order_'+randomUUID(),now});
+  const candidate=makeOfflineTestOrder({reservation,now});
   const fingerprint=JSON.stringify([candidate.reservationId,candidate.amountPaise,candidate.currency,reservation.holdExpiresAt,reservation.startsAt]);
   const previous=requests.get(requestId);
   if(previous){

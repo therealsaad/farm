@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import {randomBytes,createHash} from 'node:crypto';
 import {holdReservation} from './services/reservations.mjs';
+import {assertTestOrderMode,createTestPaymentOrder,readTestPaymentOrder} from './services/test-payment-orders.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -15,8 +16,9 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
+ if(enableTestPayments)assertTestOrderMode();
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -102,6 +104,16 @@ export function createApp({client,db,frontendOrigin,secureCookies=true}){
   const list=await db.collection('reservations').find({guestId:req.user._id}).sort({createdAt:-1}).limit(100).toArray();
   const now=new Date();res.json({success:true,reservations:list.map(r=>effectiveReservation(r,now))});
  }));
+ if(enableTestPayments){
+  app.post('/api/test/payments/orders',protect,wrap(async(req,res)=>{
+   await rate('test-order:'+String(req.user._id),40);
+   const result=await createTestPaymentOrder(client,db,req.user._id,req.body);
+   res.status(result.created?201:200).json({success:true,mode:'test',order:result.order});
+  }));
+  app.get('/api/test/payments/orders/:orderId',protect,wrap(async(req,res)=>{
+   res.json({success:true,mode:'test',order:await readTestPaymentOrder(db,req.user._id,req.params.orderId)});
+  }));
+ }
  app.get('/api/management',protect,wrap(async(req,res)=>{
   if(!['admin','superadmin'].includes(req.user.role))throw fail(403,'Management access required');
   const all=req.user.role==='superadmin',filter=all?{}:{ownerId:req.user._id};
