@@ -15,6 +15,7 @@ import {MAX_UPLOAD_BYTES} from './services/property-image.mjs';
 import {getPublication,submitPublication,reviewQueue,reviewPublication} from './services/property-publication.mjs';
 import {searchProperties,propertyDetail,publicPhoto,availability} from './services/property-discovery.mjs';
 import {createConciergeTools} from './services/concierge-tools.mjs';
+import {validateChat,runConciergeChat} from './services/concierge-chat.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -27,7 +28,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -38,6 +39,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  if(enableOwnerProperties&&!enableOwnerOnboarding)throw Error('Owner properties require isolated owner onboarding');
  if(enablePropertyMedia&&!enableOwnerProperties)throw Error('Property media requires isolated owner properties');
  if(enablePropertyDiscovery&&!enablePropertyMedia)throw Error('Property discovery requires isolated property media');
+ if(conciergeModel)assertTestOrderMode();
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -138,12 +140,33 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  }));
  // Authenticated read-only tool gateway; no model credentials or write tools.
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
- app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:false}));
+ app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel}));
  app.post('/api/concierge/tools/:tool',protect,wrap(async(req,res)=>{
   const name=req.params.tool;
   if(!['search_inventory','get_property','check_availability'].includes(name))throw fail(404,'Unknown concierge tool');
   await rate('concierge:'+String(req.user._id),30);
   res.json({success:true,tool:name,result:await concierge[name](req.body)});
+ }));
+ let activeChat=false;
+ if(conciergeModel)app.post('/api/concierge/chat',protect,wrap(async(req,res)=>{
+  assertTestOrderMode();
+  const messages=validateChat(req.body);
+  if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
+  activeChat=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+  const closed=()=>controller.abort();res.once('close',closed);
+  try{
+   await rate('concierge-chat:'+String(req.user._id),8);
+   await rate('concierge-chat-global',40);
+   res.set('Content-Type','application/x-ndjson; charset=utf-8');res.set('X-Accel-Buffering','no');res.flushHeaders();
+   for await(const event of runConciergeChat({provider:conciergeModel,tools:concierge,messages,signal:controller.signal,availabilityEnabled:enablePropertyDiscovery})){
+    if(res.destroyed||controller.signal.aborted)break;
+    res.write(JSON.stringify(event)+'\n');
+   }
+  }catch(e){
+   if(!res.headersSent)throw e;
+   if(!res.destroyed)res.write(JSON.stringify({type:'error',text:'Concierge could not complete this search. Try again or use structured search.'})+'\n');
+  }finally{clearTimeout(timer);res.off('close',closed);activeChat=false;if(res.headersSent&&!res.destroyed)res.end();}
  }));
  app.post('/api/reservations/hold',protect,wrap(async(req,res)=>{
   const reservation=await holdReservation(client,db,req.user._id,req.body,{allowTestPublication:enablePropertyDiscovery});
