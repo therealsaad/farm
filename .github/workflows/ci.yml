@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media]
 permissions:
   contents: read
 concurrency:
@@ -63,4 +63,4 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs tests/db/mongo-owner-properties.test.mjs
+          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs tests/db/mongo-owner-properties.test.mjs tests/db/mongo-property-media.test.mjs

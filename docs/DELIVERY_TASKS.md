@@ -18,8 +18,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 
 ## 3. Property onboarding
 - [x] 3.1 Owner application, privileged review and revisioned audit; CI passed.
-- [ ] 3.2 Owner-scoped draft CRUD, pricing, amenities, capacity and edit audit; implemented, CI pending.
-- [ ] 3.3 Verified photo upload and moderation.
+- [x] 3.2 Owner-scoped draft CRUD, pricing, amenities, capacity and edit audit; CI passed and integrated into funfarm-v2 via PR #13.
+- [ ] 3.3 Local private image upload, optimization, galleries and manual moderation; implemented, CI pending.
 - [ ] 3.4 Publish/suspend workflow, search filters, availability and reviews.
 
 ## 4. AI concierge
@@ -52,3 +52,5 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [ ] Explicit production release decision after all gates pass.
 
 Talkora is out of scope. This document tracks source changes, not live service availability.
+
+Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged corrected PR #11. All further feature PRs target funfarm-v2, not main.
