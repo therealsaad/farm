@@ -17,8 +17,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 2.7 Sandbox cancellation, simulated full refunds and reconciliation management; CI passed. Production policy approval and provider integration remain release gates.
 
 ## 3. Property onboarding
-- [ ] 3.1 Owner application, privileged review and revisioned audit; implemented, CI pending.
-- [ ] 3.2 Owner-scoped draft creation/edit and validation.
+- [x] 3.1 Owner application, privileged review and revisioned audit; CI passed.
+- [ ] 3.2 Owner-scoped draft CRUD, pricing, amenities, capacity and edit audit; implemented, CI pending.
 - [ ] 3.3 Verified photo upload and moderation.
 - [ ] 3.4 Publish/suspend workflow, search filters, availability and reviews.
 
