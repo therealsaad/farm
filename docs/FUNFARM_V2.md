@@ -5,8 +5,8 @@ Premium India-first farmhouse, private villa and group-stay marketplace. Build r
 
 ## Target stack (proposed, validate versions and pricing before adoption)
 - Next.js App Router, React, strict TypeScript, Tailwind, shadcn/ui, Motion; pnpm.
-- Supabase PostgreSQL/Auth/Realtime, PostGIS and optional pgvector; Redis for cache/rate limits. Retire legacy Mongo/Express only after migration validation.
-- Server-side APIs; transaction-safe inventory, pricing, booking state machine and payment ledger. PostgreSQL constraints prevent overlapping reservations. Razorpay/Route subject to provider approval; signed webhooks and idempotency.
+- MongoDB Atlas / Mongoose as the application database, MongoDB geospatial and optional Atlas Vector Search; Redis for cache/rate limits. Migrate frontend auth to trusted backend sessions; retire Supabase after migration validation. See MONGODB_ATLAS.md.
+- Server-side APIs; transaction-safe inventory, pricing, booking state machine and payment ledger. MongoDB transaction serialization protects against overlapping reservations when all writers use the same protocol. Razorpay/Route subject to provider approval; signed webhooks and idempotency.
 - Vercel AI SDK with provider abstraction (Gemini/Qwen), Sarvam multilingual voice, retrieval over verified listings, English/Hindi/Marathi. AI cannot invent availability, prices or confirm payments.
 - S3/CloudFront media, Mapbox maps, Resend and WhatsApp Cloud API, PWA, Flutter later.
 - n8n for operational workflows; transactional outbox and dedicated workers for critical delivery. Avoid duplicating orchestration with Inngest unless needed.
@@ -27,12 +27,12 @@ Premium editorial photography, forest/cream visual palette, subtle page and card
 See automation/README.md. Use reusable conventions across projects, not shared credentials, data, or databases.
 
 ## Delivery gates
-- Phase 1: security and data foundations; eliminate mock auth/booking success, default admin seeding, leaked secrets; review RLS and schema, migrate accounts safely; enable strict builds and CI.
+- Phase 1: security and data foundations; eliminate mock auth/booking success, default admin seeding, leaked secrets; review MongoDB authorization and schema, migrate accounts safely; enable strict builds and CI.
 - Phase 2: premium design system and motion, mobile and discovery.
 - Phase 3: real property/booking/payment engine.
 - Phase 4: AI concierge and n8n event workflows.
 - Phase 5: owner and platform operations, analytics, load/security/accessibility tests, staging and launch.
-- Production gate: actual passing tests, backup/restore, RLS isolation, verified payments, concurrent booking tests, observability, real end-to-end smoke checks. No mock or silent fallback in production.
+- Production gate: actual passing tests, backup/restore, tenant isolation, verified payments, concurrent booking tests, observability, real end-to-end smoke checks. No mock or silent fallback in production.
 
 ## Initial branch safety notes
-Legacy booking mutations are intentionally blocked pending authoritative pricing and inventory; old booking reads require a reviewed schema/RLS. Existing SQL policies are not fixed by UI changes: restrict profile role edits, remove recursive policies, scope owners to their own properties, and prohibit arbitrary client writes to bookings. Do not deploy this branch or apply old seed scripts. Assign privileged roles through trusted server-side app_metadata only after owner approval, reconcile existing role records, and remove/revoke legacy demo accounts. Rotate any exposed secrets; deleting a tracked file does not erase Git history. No live data migration or provider setup has been performed.
+Legacy booking mutations are intentionally blocked pending authoritative pricing and inventory; old booking reads require a reviewed schema/RLS. Previous SQL work is superseded; enforce all access and owner scoping in the MongoDB-backed API. Do not deploy this branch or apply old seed scripts. Assign privileged roles through trusted server-side administration only after owner approval, reconcile existing role records, and remove/revoke legacy demo accounts. Rotate any exposed secrets; deleting a tracked file does not erase Git history. No live data migration or provider setup has been performed.
