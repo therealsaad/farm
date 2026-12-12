@@ -3,9 +3,12 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import authRoutes from './routes/auth.js';
-import User from './models/User.js';
 
 dotenv.config();
+
+if (!process.env.MONGODB_URI || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error('Configure MONGODB_URI and a JWT_SECRET of at least 32 characters');
+}
 
 const app = express();
 
@@ -19,67 +22,12 @@ app.use(express.json());
 // Connect to MongoDB
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/funfarm');
+    const conn = await mongoose.connect(process.env.MONGODB_URI, { dbName: 'funfarm_v2', autoCreate: false, autoIndex: false });
     console.log(`MongoDB Connected: ${conn.connection.host}`);
     
-    // Seed default users
-    await seedUsers();
   } catch (error) {
-    console.error(`Error: ${error.message}`);
+    console.error('Database connection failed:', error.name);
     process.exit(1);
-  }
-};
-
-// Seed default users
-const seedUsers = async () => {
-  try {
-    const defaultUsers = [
-      {
-        name: 'Super Admin',
-        email: 'superadmin@example.com',
-        password: 'SuperAdmin123',
-        role: 'superadmin',
-        avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&fit=crop'
-      },
-      {
-        name: 'Admin User',
-        email: 'admin@example.com',
-        password: 'Admin123',
-        role: 'admin',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop'
-      },
-      {
-        name: 'John Doe',
-        email: 'user@example.com',
-        password: 'User123',
-        role: 'user',
-        avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&h=400&fit=crop'
-      },
-      {
-        name: 'Test User',
-        email: 'test@example.com',
-        password: 'Test123',
-        role: 'user',
-        avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400&h=400&fit=crop'
-      },
-      {
-        name: 'Shaikh Saad',
-        email: 'saad@funfarm.com',
-        password: 'Saad123',
-        role: 'superadmin',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop'
-      }
-    ];
-
-    for (const userData of defaultUsers) {
-      const exists = await User.findOne({ email: userData.email });
-      if (!exists) {
-        await User.create(userData);
-        console.log(`✓ Created user: ${userData.email}`);
-      }
-    }
-  } catch (error) {
-    console.error('Seeding error:', error);
   }
 };
 

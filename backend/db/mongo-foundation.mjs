@@ -1,0 +1,36 @@
+import mongoose from 'mongoose';
+export const DATABASE_NAME = 'funfarm_v2';
+const oid={bsonType:'objectId'}, str={bsonType:'string'}, date={bsonType:'date'};
+const int=(min,max=Number.MAX_SAFE_INTEGER)=>({bsonType:['int','long','double','decimal'],minimum:min,maximum:max,multipleOf:1});
+const state=(...values)=>({enum:values});
+const schema=(required,properties)=>({$jsonSchema:{bsonType:'object',required,properties}});
+export const collections={
+ users:{validator:schema(['email','name','password','role'],{email:str,name:str,password:str,role:state('user','admin','superadmin')}),indexes:[[{email:1},{unique:true}]]},
+ properties:{validator:schema(['ownerId','slug','name','city','status','maxGuests','hourlyRatePaise'],{ownerId:oid,slug:str,name:str,city:str,status:state('draft','published','suspended'),maxGuests:int(1,1000),hourlyRatePaise:int(1,100000000),reservationVersion:int(0)}),indexes:[[{slug:1},{unique:true}],[{ownerId:1,status:1},{}],[{status:1,city:1},{}]]},
+ reservations:{validator:schema(['propertyId','guestId','requestId','startsAt','endsAt','guests','quotedPaise','status','holdExpiresAt','createdAt','currency'],{propertyId:oid,guestId:oid,requestId:str,startsAt:date,endsAt:date,guests:int(1,1000),quotedPaise:int(1),status:state('held','confirmed','expired','cancelled'),holdExpiresAt:date,createdAt:date,currency:state('INR')}),indexes:[[{guestId:1,requestId:1},{unique:true}],[{propertyId:1,status:1,startsAt:1,endsAt:1},{}],[{status:1,holdExpiresAt:1},{}],[{guestId:1,createdAt:-1},{}]]},
+ payments:{validator:schema(['reservationId','provider','providerOrderId','amountPaise','status'],{reservationId:oid,provider:str,providerOrderId:str,amountPaise:int(1),status:state('created','authorized','captured','failed','refunded')}),indexes:[[{provider:1,providerOrderId:1},{unique:true}],[{reservationId:1},{}]]},
+ reviews:{validator:schema(['reservationId','propertyId','guestId','rating'],{reservationId:oid,propertyId:oid,guestId:oid,rating:int(1,5)}),indexes:[[{reservationId:1},{unique:true}],[{propertyId:1},{}]]},
+ wishlists:{validator:schema(['guestId','propertyId'],{guestId:oid,propertyId:oid}),indexes:[[{guestId:1,propertyId:1},{unique:true}]]},
+ notifications:{validator:schema(['userId','eventId','createdAt'],{userId:oid,eventId:str,createdAt:date}),indexes:[[{userId:1,eventId:1},{unique:true}],[{userId:1,createdAt:-1},{}]]},
+ audit_logs:{validator:schema(['action','createdAt'],{action:str,createdAt:date}),indexes:[[{createdAt:-1},{}]]},
+ outbox_events:{validator:schema(['eventId','type','entityId','status','createdAt'],{eventId:str,type:str,entityId:oid,status:state('pending','processing','delivered','failed'),createdAt:date}),indexes:[[{eventId:1},{unique:true}],[{status:1,createdAt:1},{}]]},
+ owner_verifications:{validator:schema(['ownerId','status'],{ownerId:oid,status:state('pending','approved','rejected')}),indexes:[[{ownerId:1},{unique:true}]]},
+ guest_locks:{validator:schema(['_id','version'],{_id:oid,version:int(0)}),indexes:[]}
+};
+export async function connectMongo(uri=process.env.MONGODB_URI){
+ if(!uri) throw new Error('MONGODB_URI required');
+ const client=new mongoose.mongo.MongoClient(uri,{serverSelectionTimeoutMS:10000,appName:'funfarm-v2'});
+ try{await client.connect();return {client,db:client.db(DATABASE_NAME)};}catch(e){await client.close();throw e;}
+}
+export async function initializeMongo(db){
+ if(db.databaseName!==DATABASE_NAME) throw new Error('Unexpected database');
+ for(const [name,config] of Object.entries(collections)){
+  const existing=await db.listCollections({name}).next();
+  if(!existing){await db.createCollection(name,{validator:config.validator,validationLevel:'strict',validationAction:'error'});}
+  else if(JSON.stringify(existing.options?.validator)!==JSON.stringify(config.validator)||existing.options?.validationAction==='warn'||existing.options?.validationLevel==='off'||existing.options?.validationLevel==='moderate'){
+    throw new Error('Existing validator differs: '+name+'; review migration');
+  }
+  for(const [keys,options] of config.indexes) await db.collection(name).createIndex(keys,options);
+ }
+ return Object.keys(collections);
+}

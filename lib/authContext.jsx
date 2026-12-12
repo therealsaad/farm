@@ -1,147 +1,51 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from './supabase';
+import { sessionUser } from './supabaseAuth';
 
 const AuthContext = createContext();
 
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Initialize auth state from Supabase or localStorage
   useEffect(() => {
-    const initializeAuth = async () => {
-      try {
-        // Check Supabase session first if configured
-        if (isSupabaseConfigured && supabase) {
-          const { data: { session } } = await supabase.auth.getSession();
-          
-          if (session?.user) {
-            setUser({
-              id: session.user.id,
-              email: session.user.email,
-              name: session.user.user_metadata?.name || session.user.email.split('@')[0],
-              role: session.user.user_metadata?.role || 'user',
-              avatar: session.user.user_metadata?.avatar || null,
-            });
-            setToken(session.access_token);
-          } else {
-            // Fall back to localStorage if no Supabase session
-            const storedToken = localStorage.getItem('token');
-            const storedUser = localStorage.getItem('user');
-
-            if (storedToken && storedUser) {
-              const parsedUser = JSON.parse(storedUser);
-              setToken(storedToken);
-              setUser(parsedUser);
-            }
-          }
-        } else {
-          // Use localStorage if Supabase is not configured
-          const storedToken = localStorage.getItem('token');
-          const storedUser = localStorage.getItem('user');
-
-          if (storedToken && storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            setToken(storedToken);
-            setUser(parsedUser);
-          }
-        }
-      } catch (err) {
-        console.warn('[v0] Auth initialization error:', err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    initializeAuth();
-
-    // Subscribe to Supabase auth changes if configured
-    if (isSupabaseConfigured && supabase) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        if (session?.user) {
-          setUser({
-            id: session.user.id,
-            email: session.user.email,
-            name: session.user.user_metadata?.name || session.user.email.split('@')[0],
-            role: session.user.user_metadata?.role || 'user',
-            avatar: session.user.user_metadata?.avatar || null,
-          });
-          setToken(session.access_token);
-        } else {
-          setUser(null);
-          setToken(null);
-        }
-      });
-
-      return () => subscription?.unsubscribe();
-    }
+    // Never restore unsigned legacy localStorage users or tokens.
+    try { localStorage.removeItem('user'); localStorage.removeItem('token'); } catch {}
+    if (!supabase) { setLoading(false); return; }
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setUser(session?.user ? sessionUser(session.user) : null);
+      setToken(session?.access_token || null);
+      setLoading(false);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  // Login function
-  const login = (userData, authToken) => {
-    setUser(userData);
-    setToken(authToken);
-    setError(null);
-    localStorage.setItem('token', authToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-  };
-
-  // Register function
-  const register = (userData, authToken) => {
-    setUser(userData);
-    setToken(authToken);
-    setError(null);
-    localStorage.setItem('token', authToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-  };
-
-  // Logout function
+  // Auth state is sourced only from Supabase's session events.
+  const login = () => setError(null);
+  const register = login;
   const logout = async () => {
-    try {
-      if (isSupabaseConfigured && supabase) {
-        await supabase.auth.signOut();
-      }
-      } catch (err) {
-        console.warn('[v0] Supabase logout error:', err.message);
-      }
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) { setError('Unable to sign out. Please retry.'); return; }
+    setUser(null); setToken(null);
   };
+  return <AuthContext.Provider value={{
+    user, token, loading, error, login, register, logout,
+    setAuthError: setError, clearError: () => setError(null),
+    isAuthenticated: !!token && !!user,
+    isAdmin: !!token && ['admin', 'superadmin'].includes(user?.role),
+    isSuperAdmin: !!token && user?.role === 'superadmin',
+  }}>{children}</AuthContext.Provider>;
+}
 
-  // Set error
-  const setAuthError = (errorMessage) => {
-    setError(errorMessage);
-  };
-
-  // Clear error
-  const clearError = () => {
-    setError(null);
-  };
-
-  const value = {
-    user,
-    token,
-    loading,
-    error,
-    login,
-    register,
-    logout,
-    setAuthError,
-    clearError,
-    isAuthenticated: !!token,
-    isAdmin: user?.role === 'admin' || user?.role === 'superadmin',
-    isSuperAdmin: user?.role === 'superadmin',
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
+export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
-};
+}

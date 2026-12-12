@@ -97,8 +97,13 @@ export default function RegisterPage() {
         formData.confirmPassword,
         role
       );
+      if (!token) {
+        toast.success("Check your email to verify your account.");
+        router.push("/auth/login");
+        return;
+      }
       register(user, token);
-      toast.success("Account created successfully!");
+      toast.success(role === "admin" ? "Account created. Owner approval is required before managing properties." : "Account created successfully!");
       router.push("/dashboard/user");
     } catch (error) {
       toast.error(error.message || "Registration failed");
