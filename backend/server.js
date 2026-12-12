@@ -23,8 +23,10 @@ try{
  if(enableTestCheckout&&!enableTestSettlement)throw Error('Enable isolated test settlement first');
  const enableTestOperations=process.env.FUNFARM_ENABLE_TEST_OPERATIONS==='true';
  if(enableTestOperations&&!enableTestCheckout)throw Error('Enable isolated test checkout first');
+ const enableOwnerOnboarding=process.env.FUNFARM_ENABLE_OWNER_ONBOARDING==='true';
+ if(enableOwnerOnboarding){const {assertOwnerOnboardingMode}=await import('./services/owner-onboarding.mjs');assertOwnerOnboardingMode();}
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations});
- const server=app.listen(Number(process.env.PORT||5000),enableTestPayments?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding});
+ const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

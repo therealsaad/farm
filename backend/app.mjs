@@ -8,6 +8,7 @@ import {WEBHOOK_PATH,MAX_WEBHOOK_BYTES,validateTestWebhookSecret,verifyTestWebho
 import {settleVerifiedTestEvent} from './services/test-payment-settlement.mjs';
 import {readTestCheckout,simulateTestCheckout} from './services/test-checkout.mjs';
 import {cancelTestReservation,resolveTestRefund,listTestPayments} from './services/test-payment-operations.mjs';
+import {assertOwnerOnboardingMode,readOwnerApplication,submitOwnerApplication,listOwnerApplications,reviewOwnerApplication} from './services/owner-onboarding.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -20,13 +21,14 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
  if(enableTestSettlement&&(!enableTestPayments||testWebhookSecret===null||!client))throw Error('Test settlement requires isolated test payments, webhook secret and database client');
  if(enableTestCheckout&&!enableTestSettlement)throw Error('Test checkout requires test settlement');
  if(enableTestOperations&&!enableTestCheckout)throw Error('Test operations require test checkout');
+ if(enableOwnerOnboarding){assertOwnerOnboardingMode();if(!client)throw Error('Owner onboarding requires database client');}
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -172,6 +174,25 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
    if(Object.keys(req.body??{}).length)throw fail(400,'No refund amount or status fields accepted');
    await rate('test-refund:'+String(req.user._id),30);
    res.json({success:true,result:await resolveTestRefund(client,db,req.user._id,req.params.orderId)});
+  }));
+ }
+ app.get('/api/owner-onboarding/capabilities',protect,(_req,res)=>res.json({success:true,enabled:enableOwnerOnboarding}));
+ if(enableOwnerOnboarding){
+  const requireReviewer=(req,_res,next)=>req.user.role==='superadmin'?next():next(fail(403,'Superadmin access required'));
+  app.get('/api/owner-onboarding/application',protect,wrap(async(req,res)=>{
+   res.json({success:true,application:await readOwnerApplication(db,req.user._id),role:req.user.role});
+  }));
+  app.post('/api/owner-onboarding/application',protect,wrap(async(req,res)=>{
+   await rate('owner-apply:'+String(req.user._id),10);
+   const result=await submitOwnerApplication(client,db,req.user._id,req.body);
+   res.status(result.duplicate?200:201).json({success:true,...result});
+  }));
+  app.get('/api/owner-onboarding/reviews',protect,requireReviewer,wrap(async(req,res)=>{
+   res.json({success:true,...await listOwnerApplications(db,req.user._id,{status:req.query.status??'pending',cursor:req.query.cursor})});
+  }));
+  app.post('/api/owner-onboarding/reviews/:applicationId',protect,requireReviewer,wrap(async(req,res)=>{
+   await rate('owner-review:'+String(req.user._id),60);
+   res.json({success:true,...await reviewOwnerApplication(client,db,req.user._id,req.params.applicationId,req.body)});
   }));
  }
  app.get('/api/management',protect,wrap(async(req,res)=>{
