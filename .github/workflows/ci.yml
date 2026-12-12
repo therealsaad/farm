@@ -2,13 +2,21 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state]
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  payment-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/unit/payment-state.test.mjs
   web:
     runs-on: ubuntu-latest
     steps:

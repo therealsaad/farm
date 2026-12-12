@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "db:init": "node backend/db/init-mongo.mjs",
     "backend:start": "node backend/server.js",
-    "backend:dev": "node --watch backend/server.js"
+    "backend:dev": "node --watch backend/server.js",
+    "test:payments": "node --test tests/unit/payment-state.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

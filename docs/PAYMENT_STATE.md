@@ -1,0 +1,10 @@
+# Task 2.1: offline payment state machine
+
+No provider account, network request, payment key, card data, external dependency or real charge is required. The simulator is located only under tests/helpers and is not imported by the app. Run `node --test tests/unit/payment-state.test.mjs` or `pnpm test:payments`.
+
+Payment states: created -> authorized -> captured; failed may be followed by authoritative capture on the same attempt; captured -> refunded (full only). Stale authorization/failure does not downgrade capture/refund. Reservation remains held until a matching captured event is processed while the hold is active and the transaction has locked and validated inventory. Processing time, not an untrusted event timestamp, governs expiry. Late capture, cancelled slot or missing lock is recorded as captured/review_required without confirming. No automatic refunds or reservation release.
+
+Amounts are integer INR paise from the stored reservation. The reducer rejects mismatched amount, currency, order, provider, reservation and payment attempt. Duplicate event IDs must be looked up in a durable event ledger (not implemented here); the reducer compares a fingerprint and emits no duplicate effects. Multiple attempts on a provider order, mismatches, out-of-order refunds and partial refunds require reconciliation outside this first domain contract.
+
+## Next checkpoint
+Build a test-only provider adapter and server-owned orders. Razorpay test mode is an option later, but this task does not connect Razorpay. No public simulator endpoint. Real provider events must be verified from raw signed payload and independently mapped to the stored order; persist event uniqueness, state and outbox effects in one MongoDB transaction using the established reservation/property locks. The inventoryLocked flag is an internal assertion supplied by that future trusted transaction, never a request parameter. Handle different payment attempts, refund policies and reconciliation before any live integration. Database schema, checkout UI and production payment endpoints remain unchanged. No live money movement.
