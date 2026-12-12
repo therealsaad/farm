@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 const {ObjectId}=mongoose.mongo;
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
-export async function holdReservation(client,db,guestId,input){
+export async function holdReservation(client,db,guestId,input,{allowTestPublication=false}={}){
  if(db.databaseName!=='funfarm_v2') throw fail('Unexpected database',500);
  if(!/^[a-f0-9]{24}$/i.test(String(guestId))||!/^[a-f0-9]{24}$/i.test(String(input?.propertyId))) throw fail('Invalid IDs');
  const guest=new ObjectId(String(guestId)),propertyId=new ObjectId(String(input.propertyId));
@@ -24,7 +24,7 @@ export async function holdReservation(client,db,guestId,input){
    if(prior.status==='held'&&prior.holdExpiresAt<=now){await reservations.updateOne({_id:prior._id,status:'held'},{$set:{status:'expired'}},opts);prior.status='expired';}
    return prior;
   }
-  const updated=await db.collection('properties').updateOne({_id:propertyId,status:'published'},{$inc:{reservationVersion:1}},opts);
+  const updated=await db.collection('properties').updateOne({_id:propertyId,status:'published',archivedAt:{$exists:false},...(!allowTestPublication?{publicationMode:{$ne:'test'}}:{})},{$inc:{reservationVersion:1}},opts);
   if(!updated.matchedCount)throw fail('Property unavailable',404);
   const property=await db.collection('properties').findOne({_id:propertyId},opts);
   if(startsAt<=now||startsAt>new Date(+now+365*86400000)||guests>property.maxGuests)throw fail('Invalid time or capacity');

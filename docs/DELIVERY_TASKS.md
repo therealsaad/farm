@@ -19,8 +19,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 ## 3. Property onboarding
 - [x] 3.1 Owner application, privileged review and revisioned audit; CI passed.
 - [x] 3.2 Owner-scoped draft CRUD, pricing, amenities, capacity and edit audit; CI passed and integrated into funfarm-v2 via PR #13.
-- [ ] 3.3 Local private image upload, optimization, galleries and manual moderation; implemented, CI pending.
-- [ ] 3.4 Publish/suspend workflow, search filters, availability and reviews.
+- [x] 3.3 Local private image upload, optimization, galleries and manual moderation; CI passed, merged PR #14.
+- [ ] 3.4 Publish/suspend, approved galleries, search filters, read-only availability calendar; implemented, CI pending. Customer reviews and owner blackout scheduling remain separate follow-ups.
 
 ## 4. AI concierge
 - [ ] 4.1 Read-only live inventory search tools with deterministic filters.
