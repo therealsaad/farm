@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ export default function Navbar() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      logout();
+      await logout();
       toast.success("Logged out successfully");
       router.push("/");
     } catch (error) {
@@ -53,11 +53,11 @@ export default function Navbar() {
     }
   };
 
-  if (typeof window !== "undefined") {
-    window.addEventListener("scroll", () => {
-      setIsScrolled(window.scrollY > 20);
-    });
-  }
+  useEffect(() => {
+    const onScroll=()=>setIsScrolled(window.scrollY>20);
+    onScroll();window.addEventListener("scroll",onScroll,{passive:true});
+    return()=>window.removeEventListener("scroll",onScroll);
+  },[]);
 
   const navLinks = [
     { label: "Explore", href: "/search" },

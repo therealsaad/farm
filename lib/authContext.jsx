@@ -1,51 +1,15 @@
 'use client';
-
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from './supabase';
-import { sessionUser } from './supabaseAuth';
-
-const AuthContext = createContext();
-
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    // Never restore unsigned legacy localStorage users or tokens.
-    try { localStorage.removeItem('user'); localStorage.removeItem('token'); } catch {}
-    if (!supabase) { setLoading(false); return; }
-    let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      setUser(session?.user ? sessionUser(session.user) : null);
-      setToken(session?.access_token || null);
-      setLoading(false);
-    });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, []);
-
-  // Auth state is sourced only from Supabase's session events.
-  const login = () => setError(null);
-  const register = login;
-  const logout = async () => {
-    if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) { setError('Unable to sign out. Please retry.'); return; }
-    setUser(null); setToken(null);
-  };
-  return <AuthContext.Provider value={{
-    user, token, loading, error, login, register, logout,
-    setAuthError: setError, clearError: () => setError(null),
-    isAuthenticated: !!token && !!user,
-    isAdmin: !!token && ['admin', 'superadmin'].includes(user?.role),
-    isSuperAdmin: !!token && user?.role === 'superadmin',
-  }}>{children}</AuthContext.Provider>;
+import {createContext,useContext,useEffect,useRef,useState} from 'react';
+import {authAPI} from './api';
+const AuthContext=createContext(null);
+export function AuthProvider({children}){
+ const [user,setUser]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(null);
+ const revision=useRef(0);
+ useEffect(()=>{let active=true;const started=revision.current;try{localStorage.removeItem('user');localStorage.removeItem('token')}catch{}
+ authAPI.verify().then(r=>{if(active&&revision.current===started)setUser(r.user)}).catch(()=>{if(active&&revision.current===started)setUser(null)}).finally(()=>{if(active)setLoading(false)});
+ return()=>{active=false};},[]);
+ const login=u=>{revision.current++;setUser(u);setLoading(false);setError(null)};
+ const logout=async()=>{await authAPI.logout();revision.current++;setUser(null);setLoading(false);setError(null)};
+ return <AuthContext.Provider value={{user,loading,error,login,register:login,logout,setAuthError:setError,clearError:()=>setError(null),isAuthenticated:!!user,isAdmin:['admin','superadmin'].includes(user?.role),isSuperAdmin:user?.role==='superadmin'}}>{children}</AuthContext.Provider>;
 }
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within an AuthProvider');
-  return context;
-}
+export function useAuth(){const ctx=useContext(AuthContext);if(!ctx)throw Error('AuthProvider required');return ctx;}

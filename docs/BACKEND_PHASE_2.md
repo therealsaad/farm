@@ -1,0 +1,9 @@
+# Unified MongoDB backend checkpoint
+
+New active routes use MongoDB-backed opaque cookie sessions (hashed tokens at rest), server-derived roles, exact Origin checks, database rate-limit counters, self-only profiles and reservations, public published inventory and owner-scoped management. The web uses the same-origin /api/funfarm reverse proxy to Express. The public catalog, property page, reservation hold form and dashboards render actual API results, empty states or errors. Old mock AI is disabled until a provider is integrated. Old prototype UI and historical SQL/data modules may remain in source; they are not production sources of truth.
+
+For local use: root pnpm install --frozen-lockfile; configure backend/.env with MONGODB_URI, FRONTEND_URL=http://localhost:3000; run pnpm db:init; pnpm backend:start; in a second terminal pnpm dev. For deployed frontend configure FUNFARM_API_ORIGIN at build, backend FRONTEND_URL must be exact HTTPS web origin. Prefer private backend ingress or restrict proxy access. No secrets in source.
+
+No actual Atlas connection, live property import, account migration, payment checkout, owner onboarding, verified media, real AI, n8n or premium design is claimed. Existing users in Supabase must be reconciled through verified migration or reset; do not destroy legacy data. Payment status cannot be confirmed through these APIs. Authentication still requires email verification, recovery, MFA and a staging security review before real users. The API tests use isolated local MongoDB. Verify CI and browser-to-API cookie forwarding before release.
+
+Incremental delivery and release gates: see DELIVERY_TASKS.md. Additional tests cover hashed sessions, expiration, live role changes, disabled accounts, draft visibility and owner isolation. Latest CI must pass before considering the checkpoint verified.
