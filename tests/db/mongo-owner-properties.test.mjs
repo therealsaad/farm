@@ -68,7 +68,7 @@ test('approved owners manage only their own drafts with immutable identity, revi
   const legacyId=(await properties.insertOne(legacy)).insertedId;
   assert.equal((await call(url,base+'/'+legacyId,'PATCH',{...form,revision:1},owner)).status,409);
   // Stable pagination never returns another owner's records.
-  await properties.insertMany(Array.from({length:26},()=>({...legacy,slug:'fixture-'+randomUUID()})));
+  await properties.insertMany(Array.from({length:26},()=>({...legacy,_id:new O(),slug:'fixture-'+randomUUID()})));
   const first=(await call(url,base,'GET',undefined,owner)).body;
   assert.equal(first.properties.length,25);assert.ok(first.nextCursor);
   const second=(await call(url,base+'?cursor='+first.nextCursor,'GET',undefined,owner)).body;
