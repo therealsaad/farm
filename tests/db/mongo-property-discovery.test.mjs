@@ -13,14 +13,14 @@ test('publication and discovery: owner submission, moderation, stale review, pub
  const origin='http://localhost:3000',config={client,db,frontendOrigin:origin,secureCookies:false,enableOwnerOnboarding:true,enableOwnerProperties:true,enablePropertyMedia:true};
  const properties=db.collection('properties'),users=db.collection('users'),media=db.collection('property_media'),publications=db.collection('property_publications'),events=db.collection('property_publication_events'),reservations=db.collection('reservations');
  const ownerPath='/property-publication/owner/'+pid,reviewPath='/property-publication/reviews/'+pid,uploadPath='/property-media/properties/'+pid;
- async function start(enabled){const server=createApp({...config,enablePropertyDiscovery:enabled}).listen(0,'127.0.0.1');servers.push(server);await new Promise(r=>server.once('listening',r));return 'http://127.0.0.1:'+server.address().port+'/api';}
+ async function startServer(enabled){const server=createApp({...config,enablePropertyDiscovery:enabled}).listen(0,'127.0.0.1');servers.push(server);await new Promise(r=>server.once('listening',r));return 'http://127.0.0.1:'+server.address().port+'/api';}
  async function call(url,path,method='GET',body,cookie,mime='application/json',requestOrigin=origin){const res=await fetch(url+path,{method,headers:{origin:requestOrigin,'content-type':mime,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:mime==='application/json'?JSON.stringify(body):body})});return {status:res.status,body:res.headers.get('content-type')?.includes('image/webp')?Buffer.from(await res.arrayBuffer()):await res.json()};}
  const slug='discovery-'+randomUUID(),name='Discovery '+randomUUID(),city='Synthetic '+randomUUID();
  const detail='/properties/'+slug,form={name,city,description:'Synthetic listing',propertyType:'villa',maxGuests:10,hourlyRatePaise:150001,amenities:['pool','parking']};
  try{
   for(let i=0;i<ids.length;i++){const userId=ids[i],token=randomBytes(32).toString('hex');cookies.push('ff_session='+token);await users.insertOne({_id:userId,email:randomUUID()+'@example.invalid',name:'Synthetic account',password:'unused-fixture',role:['admin','admin','superadmin','user'][i]});await db.collection('sessions').insertOne({tokenHash:createHash('sha256').update(token).digest('hex'),userId,createdAt:new Date(),expiresAt:new Date(Date.now()+3600000)});if(i<2)await db.collection('owner_verifications').insertOne({ownerId:userId,status:'approved',revision:1});}
   await properties.insertOne({_id:pid,ownerId:ids[0],slug,...form,status:'draft',editRevision:1,reservationVersion:0});
-  const [owner,other,admin,guest]=cookies,url=await start(true),off=await start(false);
+  const [owner,other,admin,guest]=cookies,url=await startServer(true),off=await startServer(false);
   assert.equal((await call(url,detail)).status,404);
   assert.equal((await call(off,ownerPath,'POST',{editRevision:1},owner)).status,404);
   assert.equal((await call(url,ownerPath,'POST',{editRevision:1},other)).status,404);
@@ -70,6 +70,6 @@ test('publication and discovery: owner submission, moderation, stale review, pub
   assert.equal((await call(url,detail)).status,404);assert.equal((await call(url,publicImage(m.id))).status,404);assert.equal((await call(url,calendar)).status,404);
   assert.equal((await call(url,'/reservations/hold','POST',{...hold,requestId:randomUUID()},guest)).status,404);
   assert.ok(await reservations.findOne({_id:new O(booked.body.reservation._id)}));
-  const restarted=await start(true);assert.equal((await call(restarted,ownerPath,'GET',undefined,owner)).body.property.publicationStatus,'suspended');
+  const restarted=await startServer(true);assert.equal((await call(restarted,ownerPath,'GET',undefined,owner)).body.property.publicationStatus,'suspended');
  }finally{for(const s of servers)await new Promise(r=>s.close(r));await events.deleteMany({propertyId:pid});await publications.deleteMany({propertyId:pid});await db.collection('property_media_events').deleteMany({propertyId:pid});await media.deleteMany({propertyId:pid});await db.collection('property_edit_events').deleteMany({propertyId:pid});await reservations.deleteMany({propertyId:pid});await properties.deleteOne({_id:pid});await db.collection('owner_verifications').deleteMany({ownerId:{$in:ids}});await db.collection('guest_locks').deleteMany({_id:{$in:ids}});await db.collection('sessions').deleteMany({userId:{$in:ids}});await users.deleteMany({_id:{$in:ids}});await client.close();}
 });
