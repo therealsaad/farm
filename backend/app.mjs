@@ -14,6 +14,7 @@ import {uploadMedia,listMedia,readMedia,moderationQueue,moderateMedia} from './s
 import {MAX_UPLOAD_BYTES} from './services/property-image.mjs';
 import {getPublication,submitPublication,reviewQueue,reviewPublication} from './services/property-publication.mjs';
 import {searchProperties,propertyDetail,publicPhoto,availability} from './services/property-discovery.mjs';
+import {createConciergeTools} from './services/concierge-tools.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -134,6 +135,15 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  app.get('/api/properties/:slug/availability',wrap(async(req,res)=>res.json({success:true,...await availability(db,req.params.slug,req.query,enablePropertyDiscovery)})));
  app.get('/api/public-property-photos/:mediaId/:variant',wrap(async(req,res)=>{
   const bytes=await publicPhoto(db,req.params.mediaId,req.params.variant,enablePropertyDiscovery);res.set('Content-Type','image/webp');res.set('Content-Disposition','inline');res.send(bytes);
+ }));
+ // Authenticated read-only tool gateway; no model credentials or write tools.
+ const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
+ app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:false}));
+ app.post('/api/concierge/tools/:tool',protect,wrap(async(req,res)=>{
+  const name=req.params.tool;
+  if(!['search_inventory','get_property','check_availability'].includes(name))throw fail(404,'Unknown concierge tool');
+  await rate('concierge:'+String(req.user._id),30);
+  res.json({success:true,tool:name,result:await concierge[name](req.body)});
  }));
  app.post('/api/reservations/hold',protect,wrap(async(req,res)=>{
   const reservation=await holdReservation(client,db,req.user._id,req.body,{allowTestPublication:enablePropertyDiscovery});
