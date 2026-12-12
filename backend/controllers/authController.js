@@ -15,7 +15,7 @@ const generateToken = (user) => {
 
 export const register = async (req, res) => {
   try {
-    const { name, email, password, confirmPassword, role } = req.body;
+    const { name, email, password, confirmPassword } = req.body;
 
     // Validation
     if (!name || !email || !password || !confirmPassword) {
@@ -53,7 +53,7 @@ export const register = async (req, res) => {
       name,
       email,
       password,
-      role: role || 'user'
+      role: 'user'
     });
 
     // Generate token
