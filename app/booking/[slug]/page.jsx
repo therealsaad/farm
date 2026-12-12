@@ -6,12 +6,12 @@ import {useProperty} from '@/lib/useProperty';
 import {useAuth} from '@/lib/authContext';
 import {bookingsDB} from '@/lib/bookingsDB';
 import {request} from '@/lib/api';
-export default function Booking({params}){const {slug}=use(params),{user,loading}=useAuth();return <BookingBody key={slug+':'+(user?.id||'anonymous')} slug={slug} user={user} authLoading={loading}/>;}
-function BookingBody({slug,user,authLoading}){
+export default function Booking({params,searchParams}){const {slug}=use(params),query=use(searchParams),{user,loading}=useAuth();return <BookingBody key={slug+':'+(user?.id||'anonymous')} slug={slug} query={query} user={user} authLoading={loading}/>;}
+function BookingBody({slug,user,authLoading,query}){
  const {property:p,error,loading}=useProperty(slug);
  const [checkoutEnabled,setCheckoutEnabled]=useState(false);
  useEffect(()=>{if(!user)return;const abort=new AbortController();request('/payment-capabilities','GET',undefined,abort.signal).then(r=>setCheckoutEnabled(r.testCheckout===true)).catch(()=>{});return()=>abort.abort()},[user?.id]);
- const [date,setDate]=useState(''),[time,setTime]=useState('10:00'),[hours,setHours]=useState(4),[guests,setGuests]=useState(1),[busy,setBusy]=useState(false),[result,setResult]=useState(null),[message,setMessage]=useState('');
+ const [date,setDate]=useState(()=>typeof query.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(query.date)?query.date:''),[time,setTime]=useState(()=>typeof query.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(query.time)?query.time:'10:00'),[hours,setHours]=useState(()=>[4,6,8,12,24].includes(Number(query.hours))?Number(query.hours):4),[guests,setGuests]=useState(()=>Number.isSafeInteger(Number(query.guests))&&Number(query.guests)>0&&Number(query.guests)<=1000?Number(query.guests):1),[busy,setBusy]=useState(false),[result,setResult]=useState(null),[message,setMessage]=useState('');
  const attempt=useRef(null),inFlight=useRef(false);
  async function submit(e){
   e.preventDefault();if(inFlight.current||!user||!p)return;

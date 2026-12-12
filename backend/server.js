@@ -29,8 +29,10 @@ try{
  if(enableOwnerProperties&&!enableOwnerOnboarding)throw Error('Enable isolated owner onboarding first');
  const enablePropertyMedia=process.env.FUNFARM_ENABLE_PROPERTY_MEDIA==='true';
  if(enablePropertyMedia&&!enableOwnerProperties)throw Error('Enable isolated owner properties first');
+ const enablePropertyDiscovery=process.env.FUNFARM_ENABLE_PROPERTY_DISCOVERY==='true';
+ if(enablePropertyDiscovery&&!enablePropertyMedia)throw Error('Enable isolated property media first');
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery});
  const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}
