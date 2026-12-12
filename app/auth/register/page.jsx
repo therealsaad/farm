@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/authContext";
-import { supabaseAuthAPI } from "@/lib/supabaseAuth";
+import { authAPI } from "@/lib/api";
 import { toast } from "sonner";
 import {
   Select,
@@ -90,19 +90,13 @@ export default function RegisterPage() {
     setIsLoading(true);
     try {
       const fullName = `${formData.firstName} ${formData.lastName}`;
-      const { user, token } = await supabaseAuthAPI.register(
+      const { user } = await authAPI.register(
         fullName,
         formData.email,
         formData.password,
-        formData.confirmPassword,
-        role
+        formData.confirmPassword
       );
-      if (!token) {
-        toast.success("Check your email to verify your account.");
-        router.push("/auth/login");
-        return;
-      }
-      register(user, token);
+      register(user);
       toast.success(role === "admin" ? "Account created. Owner approval is required before managing properties." : "Account created successfully!");
       router.push("/dashboard/user");
     } catch (error) {

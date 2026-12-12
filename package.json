@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "db:init": "node backend/db/init-mongo.mjs"
+    "db:init": "node backend/db/init-mongo.mjs",
+    "backend:start": "node backend/server.js",
+    "backend:dev": "node --watch backend/server.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

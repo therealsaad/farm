@@ -15,6 +15,8 @@ export const collections={
  audit_logs:{validator:schema(['action','createdAt'],{action:str,createdAt:date}),indexes:[[{createdAt:-1},{}]]},
  outbox_events:{validator:schema(['eventId','type','entityId','status','createdAt'],{eventId:str,type:str,entityId:oid,status:state('pending','processing','delivered','failed'),createdAt:date}),indexes:[[{eventId:1},{unique:true}],[{status:1,createdAt:1},{}]]},
  owner_verifications:{validator:schema(['ownerId','status'],{ownerId:oid,status:state('pending','approved','rejected')}),indexes:[[{ownerId:1},{unique:true}]]},
+ sessions:{validator:schema(['tokenHash','userId','expiresAt','createdAt'],{tokenHash:str,userId:oid,expiresAt:date,createdAt:date}),indexes:[[{tokenHash:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}],[{userId:1},{}]]},
+ auth_rate_limits:{validator:schema(['key','count','expiresAt'],{key:str,count:int(1),expiresAt:date}),indexes:[[{key:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]]},
  guest_locks:{validator:schema(['_id','version'],{_id:oid,version:int(0)}),indexes:[]}
 };
 export async function connectMongo(uri=process.env.MONGODB_URI){

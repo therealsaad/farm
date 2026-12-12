@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/authContext";
-import { supabaseAuthAPI } from "@/lib/supabaseAuth";
+import { authAPI } from "@/lib/api";
 import { toast } from "sonner";
 import {
   Leaf,
@@ -41,8 +41,8 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      const { user, token } = await supabaseAuthAPI.login(email, password);
-      login(user, token);
+      const { user } = await authAPI.login(email, password);
+      login(user);
       toast.success(`Welcome back, ${user.name}!`);
       
       // Redirect based on role

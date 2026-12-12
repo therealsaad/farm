@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2]
+    branches: [main, funfarm-v2, funfarm-v2-backend]
 permissions:
   contents: read
 concurrency:
@@ -54,4 +54,4 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs
+          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs

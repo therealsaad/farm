@@ -1,0 +1,14 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import Navbar from '@/components/navbar';
+import ReservationList from '@/components/reservation-list';
+import {useAuth} from '@/lib/authContext';
+import {request} from '@/lib/api';
+export default function ManagementDashboard({platform=false}){const {user,loading}=useAuth();return <ManagementBody key={(user?.id||'anonymous')+':'+(user?.role||'none')} user={user} loading={loading} platform={platform}/>;}
+function ManagementBody({user,loading,platform}){
+ const allowed=platform?user?.role==='superadmin':['admin','superadmin'].includes(user?.role);
+ const [data,setData]=useState(null),[error,setError]=useState('');
+ useEffect(()=>{if(!allowed)return;let active=true;request('/management').then(r=>{if(active)setData(r)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[allowed,user?.id]);
+ return <main><Navbar/><section className="mx-auto max-w-5xl px-5 pt-28 pb-16"><h1 className="text-3xl font-semibold">{platform?'Platform':'Owner'} dashboard</h1>{loading?<p>Checking session…</p>:!allowed?<Link href="/auth/login" className="underline">Authorized sign-in required</Link>:error?<p role="alert">{error}</p>:!data?<p>Loading operational data…</p>:<><h2 className="my-5 text-xl font-semibold">Properties</h2>{data.properties.length?data.properties.map(p=><p key={p._id}>{p.name} · {p.city} · {p.status}</p>):<p>No properties found.</p>}<h2 className="my-5 text-xl font-semibold">Reservations</h2><ReservationList reservations={data.reservations}/></>}</section></main>;
+}
