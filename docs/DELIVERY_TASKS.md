@@ -23,8 +23,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 3.4 Publish/suspend, approved galleries, search filters, read-only availability calendar; CI passed, merged PR #15. Customer reviews and owner blackout scheduling remain separate follow-ups.
 
 ## 4. AI concierge
-- [ ] 4.1 Read-only inventory search, property lookup and availability tools; implemented, CI pending.
-- [ ] 4.2 Model provider, streaming, grounded responses, abuse protection.
+- [x] 4.1 Read-only inventory search, property lookup and availability tools; CI passed, merged PR #16.
+- [ ] 4.2 Local Ollama tool planner, streamed grounded chat, property cards and abuse limits; CI pending. Real model evaluation pending.
 - [ ] 4.3 English/Hindi/Marathi localization.
 - [ ] 4.4 Voice input/output and evaluation. Never invent availability or confirm payments.
 
