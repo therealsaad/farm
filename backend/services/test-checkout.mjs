@@ -3,6 +3,7 @@ import {createHash,createHmac} from 'node:crypto';
 import {assertTestOrderMode} from './test-payment-orders.mjs';
 import {verifyTestWebhook,validateTestWebhookSecret} from '../providers/payments/test-webhook.mjs';
 import {settleVerifiedTestEvent} from './test-payment-settlement.mjs';
+import {cancellationPolicy,TEST_POLICY_VERSION} from './test-cancellation-policy.mjs';
 const {ObjectId}=mongoose.mongo;
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const id=value=>{if(typeof value!=='string'||!/^[a-f0-9]{24}$/i.test(value))throw fail(400,'Invalid identifier');return new ObjectId(value);};
@@ -28,7 +29,9 @@ export async function readTestCheckout(client,db,guestId,reservationId){
   const receipt=order&&orderStatus==='captured'&&resolution==='confirmed'&&status==='confirmed'&&r.confirmationMode==='test'&&r.confirmedAt?{
    label:'TEST PAYMENT RECEIPT — NOT PROOF OF PAYMENT',receiptId:'TEST-'+String(order._id),orderId:String(order._id),reservationId:String(r._id),amountPaise:order.amountPaise,currency:order.currency,confirmedAt:r.confirmedAt,mode:'test'
   }:null;
-  return {mode:'test',serverTime:new Date(now),reservation:{id:String(r._id),status,propertyName:property?.name??'Property unavailable',city:property?.city??'',startsAt:r.startsAt,endsAt:r.endsAt,guests:r.guests,quotedPaise:r.quotedPaise,currency:r.currency,holdExpiresAt:new Date(expiresAt)},
+  const paymentCase=await db.collection('test_payment_cases').findOne({reservationId:rid,guestId:guest},opts);
+  const cancellationAction=paymentCase?'unavailable':cancellationPolicy({reservationStatus:status,paymentStatus:orderStatus??'none',resolution,confirmationMode:r.confirmationMode,startsAt:+r.startsAt,now});
+  return {cancellation:{action:cancellationAction,status:paymentCase?.status??null,policyVersion:TEST_POLICY_VERSION},mode:'test',serverTime:new Date(now),reservation:{id:String(r._id),status,propertyName:property?.name??'Property unavailable',city:property?.city??'',startsAt:r.startsAt,endsAt:r.endsAt,guests:r.guests,quotedPaise:r.quotedPaise,currency:r.currency,holdExpiresAt:new Date(expiresAt)},
    order:order?{id:String(order._id),status:orderStatus,resolution,amountPaise:order.amountPaise,currency:order.currency}:null,
    canCreate:active&&!order,canSimulate:active&&!!order&&['created','authorized'].includes(orderStatus),receipt};
  },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});}finally{await session.endSession();}

@@ -13,8 +13,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 2.3 Secure server-owned test checkout orders with durable persistence; CI passed.
 - [x] 2.4 Raw-body test webhook signature verification; CI passed.
 - [x] 2.5 Idempotent test webhook transaction, reservation/property locking and isolated n8n outbox contract; CI passed.
-- [ ] 2.6 Interactive local test checkout, status polling, receipts; implemented, CI pending.
-- [ ] 2.7 Refunds and reconciliation (approved policies, no automatic live money movement).
+- [x] 2.6 Interactive local test checkout, status polling, receipts; CI passed (browser review pending).
+- [ ] 2.7 Sandbox cancellation, simulated full refunds and reconciliation management; implemented, CI pending. Production policy approval and provider integration remain release gates.
 
 ## 3. Property onboarding
 - [ ] 3.1 Owner application, privileged review and audit.

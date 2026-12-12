@@ -25,7 +25,7 @@ function downloadReceipt(receipt){
 }
 export default function TestCheckout({reservationId}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0),[clock,setClock]=useState(Date.now());
- const [received,setReceived]=useState(0);
+ const [received,setReceived]=useState(0),[operations,setOperations]=useState(false);
  const active=useRef(false),generation=useRef(0),working=useRef(false),requestId=useRef(null);
  const path='/test/payments/checkout/'+encodeURIComponent(reservationId);
  useEffect(()=>{active.current=true;return()=>{active.current=false;generation.current++}},[]);
@@ -39,7 +39,7 @@ export default function TestCheckout({reservationId}){
     const response=await request(path,'GET',undefined,controller.signal);
     if(cancelled||version!==generation.current)return;
     const next=response.checkout;if(next.mode!=='test')throw Error('Unexpected checkout mode');
-    setData(next);setReceived(Date.now());setError('');setLoading(false);
+    setOperations(cap.testOperations===true);setData(next);setReceived(Date.now());setError('');setLoading(false);
     if(next.reservation.status==='held'&&(!next.order||['created','authorized'].includes(next.order.status)))timer=setTimeout(poll,4000);
    }catch(e){
     if(cancelled||version!==generation.current||e.name==='AbortError')return;
@@ -58,6 +58,8 @@ export default function TestCheckout({reservationId}){
    if(action==='create'){
     if(!requestId.current)requestId.current=crypto.randomUUID();
     await request('/test/payments/orders','POST',{reservationId,requestId:requestId.current});
+   }else if(action==='cancel'){
+    await request('/test/payments/cancellations/'+encodeURIComponent(reservationId),'POST',{});
    }else{
     await request('/test/payments/orders/'+encodeURIComponent(data.order.id)+'/simulate','POST',{outcome:action});
    }
@@ -82,6 +84,7 @@ export default function TestCheckout({reservationId}){
      {data.canSimulate&&<><button disabled={busy||expired} className={button+' bg-primary text-primary-foreground'} onClick={()=>act('success')}>Simulate success</button><button disabled={busy||expired} className={button+' border'} onClick={()=>act('failure')}>Simulate failure</button></>}
      <button disabled={busy} className={button+' border sm:col-span-2'} onClick={()=>setRefresh(v=>v+1)}>Refresh server status</button>
     </div>
+    {operations&&<div className="rounded-xl border p-4 space-y-3"><h3 className="font-semibold">Sandbox cancellation policy</h3><p className="text-sm text-muted-foreground">Unpaid holds may be cancelled before arrival. Confirmed test bookings can request a full simulated refund at least 24 hours before arrival, subject to superadmin review. No real money moves.</p>{data.cancellation?.status&&<p role="status" className="text-sm">Case: {data.cancellation.status.replaceAll('_',' ')}</p>}{['cancel_unpaid','request_full_refund'].includes(data.cancellation?.action)&&<button disabled={busy} className={button+' border'} onClick={()=>{if(window.confirm('Submit this test cancellation or refund request?'))act('cancel')}}>{data.cancellation.action==='cancel_unpaid'?'Cancel test hold':'Request full test refund'}</button>}</div>}
     {data.receipt&&<div className="rounded-xl border border-dashed p-5"><div className="flex items-center gap-2"><ReceiptText aria-hidden="true" className="h-5 w-5"/><h3 className="font-semibold">Test receipt</h3></div><p className="mt-2 break-all text-xs">{data.receipt.receiptId}</p><p className="mt-2 text-sm">{time(data.receipt.confirmedAt)}</p><p className="mt-2 text-xs text-muted-foreground">Not proof of real payment, not a tax invoice or travel confirmation.</p><button className={button+' mt-4 border'} onClick={()=>downloadReceipt(data.receipt)}>Download test receipt</button></div>}
    </section>
    <aside className="h-fit space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><p className="text-sm text-muted-foreground">Reservation summary</p><h2 className="text-xl font-semibold">{data.reservation.propertyName}</h2><p className="text-sm">{data.reservation.city} · {data.reservation.guests} guests</p><div className="space-y-2 border-t pt-4 text-sm"><p>Arrival: {time(data.reservation.startsAt)}</p><p>Departure: {time(data.reservation.endsAt)}</p><p className="break-all text-xs text-muted-foreground">Reservation {data.reservation.id}</p></div><div className="border-t pt-4"><p className="text-xs text-muted-foreground">Stored server quote</p><p className="mt-1 text-3xl font-semibold tabular-nums">{money(data.order?.amountPaise??data.reservation.quotedPaise)}</p><p className="mt-2 text-xs text-muted-foreground">Simulated amount only</p></div></aside>
