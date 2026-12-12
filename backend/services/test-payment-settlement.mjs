@@ -9,7 +9,7 @@ function replay(entry,fingerprint){
 }
 // Internal only. The caller must authenticate the raw webhook first.
 // All records are synthetic and this service is forbidden outside local test mode.
-export async function settleVerifiedTestEvent(client,db,event){
+export async function settleVerifiedTestEvent(client,db,event,{checkoutSimulation=false}={}){
  assertTestOrderMode();
  if(db.databaseName!=='funfarm_v2'||event?.provider!=='offline-test')throw Error('Invalid test settlement configuration');
  const ledger=db.collection('test_payment_events'),fingerprint=fingerprintEvent(event);
@@ -36,6 +36,7 @@ export async function settleVerifiedTestEvent(client,db,event){
    const overlap=property?await reservations.findOne({_id:{$ne:reservation._id},propertyId:reservation.propertyId,startsAt:{$lt:reservation.endsAt},endsAt:{$gt:reservation.startsAt},$or:[{status:'confirmed'},{status:'held',holdExpiresAt:{$gt:new Date(now)}}]},opts):null;
    const inventoryLocked=!!property&&property.status==='published'&&reservation.guests<=property.maxGuests&&!overlap;
    const state=await states.findOne({orderId:order._id},opts);
+   if(checkoutSimulation&&(reservation.status!=='held'||now>=expiry||now>=+reservation.startsAt||!inventoryLocked||!['created','authorized'].includes(state?.status??'created')))throw fail(409,'Test checkout is no longer active');
    const payment={...order,reservationId:String(order.reservationId),providerPaymentId:state?.providerPaymentId??null,status:state?.status??'created',resolution:state?.resolution??'none'};
    const domainReservation={id:String(reservation._id),status:reservation.status,quotedPaise:reservation.quotedPaise,currency:reservation.currency,holdExpiresAt:expiry,startsAt:+reservation.startsAt};
    let reduced;

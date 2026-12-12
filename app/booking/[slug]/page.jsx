@@ -1,12 +1,16 @@
 'use client';
-import {use,useState,useRef} from 'react';
+import {use,useState,useRef,useEffect} from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/navbar';
 import {useProperty} from '@/lib/useProperty';
 import {useAuth} from '@/lib/authContext';
 import {bookingsDB} from '@/lib/bookingsDB';
-export default function Booking({params}){
- const {slug}=use(params),{property:p,error,loading}=useProperty(slug),{user,loading:authLoading}=useAuth();
+import {request} from '@/lib/api';
+export default function Booking({params}){const {slug}=use(params),{user,loading}=useAuth();return <BookingBody key={slug+':'+(user?.id||'anonymous')} slug={slug} user={user} authLoading={loading}/>;}
+function BookingBody({slug,user,authLoading}){
+ const {property:p,error,loading}=useProperty(slug);
+ const [checkoutEnabled,setCheckoutEnabled]=useState(false);
+ useEffect(()=>{if(!user)return;const abort=new AbortController();request('/payment-capabilities','GET',undefined,abort.signal).then(r=>setCheckoutEnabled(r.testCheckout===true)).catch(()=>{});return()=>abort.abort()},[user?.id]);
  const [date,setDate]=useState(''),[time,setTime]=useState('10:00'),[hours,setHours]=useState(4),[guests,setGuests]=useState(1),[busy,setBusy]=useState(false),[result,setResult]=useState(null),[message,setMessage]=useState('');
  const attempt=useRef(null),inFlight=useRef(false);
  async function submit(e){
@@ -23,5 +27,5 @@ export default function Booking({params}){
  <label>Duration<select className="block w-full rounded border bg-background p-2" value={hours} onChange={e=>setHours(Number(e.target.value))}>{[4,6,8,12,24].map(h=><option key={h} value={h}>{h} hours</option>)}</select></label>
  <label>Guests<input className="block w-full rounded border bg-background p-2" type="number" required min={1} max={p.maxGuests} value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>
  <p>Estimated price: ₹{(p.hourlyRatePaise*hours/100).toLocaleString('en-IN')}. Final quote calculated by server.</p>
- <button disabled={busy||result?.status==='held'} className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50">{busy?'Checking availability…':'Request temporary hold'}</button></form>}{message&&<p role="alert" className="my-4">{message}</p>}{result&&<div role="status" className="mt-5 rounded border p-4"><strong>{result.status==='held'?'Unpaid reservation hold':'Reservation '+result.status}</strong><p>Server quote: ₹{(result.quotedPaise/100).toLocaleString('en-IN')}</p><p>Expires: {new Date(result.holdExpiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p><p>Payment is not connected. This is not a confirmed booking.</p><Link href="/dashboard/user" className="underline">My reservations</Link>{result.status!=='held'&&<button className="block underline" onClick={()=>{attempt.current=null;setResult(null)}}>Start a new request</button>}</div>}</>}<Link href="/search" className="mt-8 block underline">Browse properties</Link></section></main>;
+ <button disabled={busy||result?.status==='held'} className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50">{busy?'Checking availability…':'Request temporary hold'}</button></form>}{message&&<p role="alert" className="my-4">{message}</p>}{result&&<div role="status" className="mt-5 rounded border p-4"><strong>{result.status==='held'?'Unpaid reservation hold':'Reservation '+result.status}</strong><p>Server quote: ₹{(result.quotedPaise/100).toLocaleString('en-IN')}</p><p>Expires: {new Date(result.holdExpiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p><p>This is not a confirmed booking.</p>{checkoutEnabled&&result.status==='held'?<Link className="my-3 block rounded-lg bg-primary p-3 text-center text-primary-foreground" href={'/checkout/'+result._id}>Continue to test checkout</Link>:<p>Live payment is unavailable.</p>}<Link href="/dashboard/user" className="underline">My reservations</Link>{result.status!=='held'&&<button className="block underline" onClick={()=>{attempt.current=null;setResult(null)}}>Start a new request</button>}</div>}</>}<Link href="/search" className="mt-8 block underline">Browse properties</Link></section></main>;
 }

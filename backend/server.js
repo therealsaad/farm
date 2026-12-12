@@ -19,8 +19,10 @@ try{
  }
  const enableTestSettlement=process.env.FUNFARM_ENABLE_TEST_SETTLEMENT==='true';
  if(enableTestSettlement&&(!enableTestWebhooks||!enableTestPayments))throw Error('Enable isolated test payments and webhooks before settlement');
+ const enableTestCheckout=process.env.FUNFARM_ENABLE_TEST_CHECKOUT==='true';
+ if(enableTestCheckout&&!enableTestSettlement)throw Error('Enable isolated test settlement first');
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout});
  const server=app.listen(Number(process.env.PORT||5000),enableTestPayments?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}
