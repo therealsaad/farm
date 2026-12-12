@@ -9,6 +9,7 @@ import {settleVerifiedTestEvent} from './services/test-payment-settlement.mjs';
 import {readTestCheckout,simulateTestCheckout} from './services/test-checkout.mjs';
 import {cancelTestReservation,resolveTestRefund,listTestPayments} from './services/test-payment-operations.mjs';
 import {assertOwnerOnboardingMode,readOwnerApplication,submitOwnerApplication,listOwnerApplications,reviewOwnerApplication} from './services/owner-onboarding.mjs';
+import {listOwnerProperties,readOwnerProperty,createOwnerProperty,updateOwnerProperty,archiveOwnerProperty} from './services/owner-properties.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -21,7 +22,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -29,6 +30,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  if(enableTestCheckout&&!enableTestSettlement)throw Error('Test checkout requires test settlement');
  if(enableTestOperations&&!enableTestCheckout)throw Error('Test operations require test checkout');
  if(enableOwnerOnboarding){assertOwnerOnboardingMode();if(!client)throw Error('Owner onboarding requires database client');}
+ if(enableOwnerProperties&&!enableOwnerOnboarding)throw Error('Owner properties require isolated owner onboarding');
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -193,6 +195,27 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
   app.post('/api/owner-onboarding/reviews/:applicationId',protect,requireReviewer,wrap(async(req,res)=>{
    await rate('owner-review:'+String(req.user._id),60);
    res.json({success:true,...await reviewOwnerApplication(client,db,req.user._id,req.params.applicationId,req.body)});
+  }));
+ }
+ app.get('/api/owner-properties/capabilities',protect,(_req,res)=>res.json({success:true,enabled:enableOwnerProperties}));
+ if(enableOwnerProperties){
+  app.get('/api/owner-properties',protect,wrap(async(req,res)=>{
+   res.json({success:true,...await listOwnerProperties(db,req.user._id,req.query.cursor)});
+  }));
+  app.get('/api/owner-properties/:propertyId',protect,wrap(async(req,res)=>{
+   res.json({success:true,property:await readOwnerProperty(db,req.user._id,req.params.propertyId)});
+  }));
+  app.post('/api/owner-properties',protect,wrap(async(req,res)=>{
+   await rate('owner-property-write:'+String(req.user._id),60);
+   const result=await createOwnerProperty(client,db,req.user._id,req.body);res.status(result.duplicate?200:201).json({success:true,...result});
+  }));
+  app.patch('/api/owner-properties/:propertyId',protect,wrap(async(req,res)=>{
+   await rate('owner-property-write:'+String(req.user._id),60);
+   res.json({success:true,property:await updateOwnerProperty(client,db,req.user._id,req.params.propertyId,req.body)});
+  }));
+  app.delete('/api/owner-properties/:propertyId',protect,wrap(async(req,res)=>{
+   await rate('owner-property-write:'+String(req.user._id),60);
+   res.json({success:true,...await archiveOwnerProperty(client,db,req.user._id,req.params.propertyId,req.body)});
   }));
  }
  app.get('/api/management',protect,wrap(async(req,res)=>{
