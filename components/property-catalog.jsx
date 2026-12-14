@@ -3,10 +3,11 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {request} from '@/lib/api';
 import {AMENITIES,PROPERTY_TYPES,amenityLabel,rupeesToPaise} from '@/lib/property-fields.mjs';
+import {initialCatalog,catalogFilters} from '@/lib/home-discovery.mjs';
 const empty={q:'',city:'',guests:'',price:'',type:'',amenity:''};
 const field='mt-1 w-full rounded-lg border bg-background p-2.5 text-sm';
-export default function PropertyCatalog({compact=false}){
- const [form,setForm]=useState(empty),[filters,setFilters]=useState({}),[cursor,setCursor]=useState(null),[page,setPage]=useState(null),[error,setError]=useState(''),[revision,setRevision]=useState(0);
+export default function PropertyCatalog({compact=false,initial=empty}){
+ const [form,setForm]=useState(()=>initialCatalog(initial)),[filters,setFilters]=useState(()=>catalogFilters(initial)),[cursor,setCursor]=useState(null),[page,setPage]=useState(null),[error,setError]=useState(''),[revision,setRevision]=useState(0);
  useEffect(()=>{const c=new AbortController();setPage(null);setError('');const qs=new URLSearchParams({...filters,...(cursor?{cursor}:{})});request('/properties?'+qs,'GET',undefined,c.signal).then(r=>{if(!c.signal.aborted)setPage(r)}).catch(e=>{if(!c.signal.aborted)setError(e.message)});return()=>c.abort()},[filters,cursor,revision]);
  function search(e){e.preventDefault();const next={};for(const k of ['q','city','guests','type'])if(form[k].trim())next[k]=form[k].trim();if(form.amenity)next.amenities=form.amenity;if(form.price){const p=rupeesToPaise(form.price);if(p===null){setError('Enter a valid maximum hourly price.');return}next.maxPricePaise=String(p)}setCursor(null);setFilters(next)}
  const set=(key,value)=>setForm(f=>({...f,[key]:value}));
