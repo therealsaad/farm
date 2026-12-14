@@ -26,10 +26,10 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 4.1 Read-only inventory search, property lookup and availability tools; CI passed, merged PR #16.
 - [x] 4.2 Local Ollama tool planner, streamed grounded chat, property cards and abuse limits; CI passed, merged PR #17. Real model evaluation pending.
 - [x] 4.3 English/Hindi/Marathi/Hinglish chat localization, heuristic detection and language override; CI passed, merged PR #18.
-- [ ] 4.4 Browser voice input/output, transcript, animated voice state and explicit interruption; implemented, CI pending. Device and actual model evaluation required.
+- [x] 4.4 Browser voice input/output, transcript, animated voice state and explicit interruption; CI passed, merged PR #20. Device and actual model evaluation required.
 
 ## 5. Cinematic UI
-- [ ] 5.1 Accessible visual tokens and responsive shell.
+- [ ] 5.1 Editorial visual tokens, responsive shell, light/dark theme and homepage foundation; implemented, CI pending.
 - [ ] 5.2 Homepage and discovery.
 - [ ] 5.3 Property detail, reservation and checkout.
 - [ ] 5.4 Customer, owner and platform dashboards.
