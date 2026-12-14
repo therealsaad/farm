@@ -8,9 +8,9 @@ import {Send,Loader2} from 'lucide-react';
 import {readNdjson} from '@/lib/ndjson.mjs';
 import {LANGUAGES,LANGUAGE_OPTIONS,languageTag,detectLanguage,tr} from '@/lib/concierge-language.mjs';
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100);
-export default function ConciergeChat(){
+export default function ConciergeChat({initialLang='auto'}){
  const [input,setInput]=useState(''),[turns,setTurns]=useState([]),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
- const [preference,setPreference]=useState('auto'),[detected,setDetected]=useState('en');
+ const [preference,setPreference]=useState(initialLang),[detected,setDetected]=useState('en');
  const locale=preference==='auto'?detected:preference,t=(key,values)=>tr(locale,key,values);
  const [phase,setPhase]=useState('idle'),[capture,setCapture]=useState('follow'),[autoSend,setAutoSend]=useState(false),[readAloud,setReadAloud]=useState(true),[online,setOnline]=useState(false),[voiceError,setVoiceError]=useState('');
  const active=useRef(false),working=useRef(false),abort=useRef(null),history=useRef([]),voice=useRef(null),generation=useRef(0),speechSettings=useRef({readAloud,online});

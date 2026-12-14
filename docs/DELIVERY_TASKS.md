@@ -29,8 +29,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 4.4 Browser voice input/output, transcript, animated voice state and explicit interruption; CI passed, merged PR #20. Device and actual model evaluation required.
 
 ## 5. Cinematic UI
-- [ ] 5.1 Editorial visual tokens, responsive shell, light/dark theme and homepage foundation; implemented, CI pending.
-- [ ] 5.2 Homepage and discovery.
+- [x] 5.1 Editorial visual tokens, responsive shell, light/dark theme and homepage foundation; CI passed, merged PR #22.
+- [ ] 5.2 Immersive homepage, original illustrations, parallax, destination links, search handoff and concierge language shortcuts; CI pending.
 - [ ] 5.3 Property detail, reservation and checkout.
 - [ ] 5.4 Customer, owner and platform dashboards.
 
