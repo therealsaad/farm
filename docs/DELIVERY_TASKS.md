@@ -35,8 +35,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 5.4 Cinematic role-specific dashboard overview, database analytics and read-only n8n delivery monitoring; CI passed, merged PR #25.
 
 ## 6. Motion
-- [ ] 6.1 Native reusable WAAPI/CSS entrances, scroll reveals, counters and reduced-motion support; CI pending. Motion npm library deferred until lockfile can be resolved.
-- [ ] 6.2 Selected GSAP cinematic sequence with performance budget.
+- [x] 6.1 Native reusable WAAPI/CSS entrances, scroll reveals, counters and reduced-motion support; CI passed, merged PR #26. Motion npm library deferred until lockfile can be resolved.
+- [ ] 6.2 Pinned GSAP ScrollTrigger cinematic sequence, independently layered SVGs and static reduced-motion/mobile fallback; CI pending.
 - [ ] 6.3 Rive branded illustration; optional lazy-loaded 3D only when useful.
 
 ## 7. n8n
