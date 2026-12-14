@@ -59,8 +59,8 @@ Talkora is out of scope. This document tracks source changes, not live service a
 Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged corrected PR #11. All further feature PRs target funfarm-v2, not main.
 
 ## 9. Runtime evidence and release hardening
-- [ ] 9.1 Strict Qwen evaluation: verify actual tool arguments, auto language detection, positive and negative inventory cases. CI pending; run against real local model.
-- [ ] 9.2 Verify real local n8n router/scheduler, receipt delivery and duplicate prevention; collect runtime evidence without exposing credentials.
+- [ ] 9.1 Strict Qwen evaluation: verify actual tool arguments, auto language detection, positive and negative inventory cases. CI passed, merged PR #33; real local model still pending.
+- [ ] 9.2 Real n8n runtime CI: import/publish router and scheduler in fresh pinned container; verify actual scheduled receipt/support delivery, authenticated replay, reminders/reports and role-scoped inboxes. CI pending; target laptop remains separate.
 - [ ] 9.3 Browser voice verification and latency measurement on target laptop; explicit fallback where offline recognition unavailable.
 - [ ] 9.4 Full recording rehearsal and submission video review.
 - [ ] 9.5 Separate production-readiness audit: account recovery, verification, privileged-role MFA, secret rotation, migration and operational monitoring. No live payment rollout or database changes without separate authorized production review.

@@ -32,3 +32,6 @@ Review the complete recording; test the cloud link using an authorized reviewer 
 
 ## Stronger model evaluation (Task 9.1)
 The Qwen probe now runs six cases: four automatic-language positive cases and negative budget/capacity cases. A correct card is insufficient: the actual model tool call must preserve city, guests, hourly budget in paise, property type and pool, without guessed slot, cursor or text filter. The stream must have the detected language and exact synthetic result. Strict evaluation is a diagnostic, not a guarantee of general model accuracy; tests of the evaluator itself do not run Ollama. Record real local results before claiming model readiness.
+
+## Real n8n verification gate (Task 9.2)
+The new n8n-runtime CI job uses the actual pinned self-hosted n8n container and fresh synthetic MongoDB fixtures. See N8N_RUNTIME_VERIFICATION.md. A passing job verifies that version and isolated runner configuration, not the operator's laptop. Continue using private native local n8n for the showcase.
