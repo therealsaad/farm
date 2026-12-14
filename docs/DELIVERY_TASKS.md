@@ -25,7 +25,7 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 ## 4. AI concierge
 - [x] 4.1 Read-only inventory search, property lookup and availability tools; CI passed, merged PR #16.
 - [x] 4.2 Local Ollama tool planner, streamed grounded chat, property cards and abuse limits; CI passed, merged PR #17. Real model evaluation pending.
-- [ ] 4.3 English/Hindi/Marathi/Hinglish chat localization, heuristic detection and language override; CI pending.
+- [x] 4.3 English/Hindi/Marathi/Hinglish chat localization, heuristic detection and language override; CI passed, merged PR #18.
 - [ ] 4.4 Voice input/output and evaluation. Never invent availability or confirm payments.
 
 ## 5. Cinematic UI
@@ -40,7 +40,7 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [ ] 6.3 Rive branded illustration; optional lazy-loaded 3D only when useful.
 
 ## 7. n8n
-- [ ] 7.1 Transactional outbox delivery with signed webhooks, retries and deduplication.
+- [ ] 7.1 Local sandbox relay with header authentication, leases, bounded retries and acknowledged event IDs; CI pending. Production signed delivery and receiver-side durable deduplication remain pending.
 - [ ] 7.2 Test workflow exports for booking notifications and owner alerts.
 - [ ] 7.3 Reminders, reports, observability and failure recovery.
 

@@ -20,3 +20,6 @@ Backend writes events to an outbox in the same transaction as domain state. Work
 
 Official references: https://docs.n8n.io/ and https://docs.n8n.io/hosting/scaling/queue-mode/
 Status: architecture only; no workflows imported, deployed or connected yet.
+
+## AIT showcase starter
+See workflows/showcase-event-router.json and docs/SHOWCASE.md. Import into a private local n8n instance, manually attach Header Auth credential named x-funfarm-relay-key with the matching dedicated relay key, activate the workflow on the local instance and use pnpm demo:n8n:relay. Only routes test events and returns acknowledgments; no email, WhatsApp, refund, or other side effect. Delivery is at-least-once: a lost acknowledgment can cause a repeated workflow execution. Before adding side effects implement durable receiver idempotency, authenticated delivery and opt-in notification policy. Do not save secrets in workflow exports. Local runtime import and execution are not verified yet.

@@ -1,0 +1,81 @@
+{
+  "name": "FunFarm Showcase — sandbox event router",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b9efc7c1-1f52-4c88-9ea4-2ef090189adc",
+      "name": "Authenticated booking event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9db5fef9-fd93-4423-9582-4f655861a6cc",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "funfarm-showcase",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0177e1de-8103-43a1-8ce9-334a48ce09aa",
+      "name": "Route synthetic event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body;\nconst routes = {'test.booking.confirmed':'booking_confirmation','test.payment.reconciliation_required':'reconciliation_alert','test.payment.refunded':'refund_update'};\nif (!b || b.mode !== 'test' || b.schemaVersion !== 1 || typeof b.eventId !== 'string' || !Object.hasOwn(routes,b.type)) throw new Error('Unsupported synthetic event');\nreturn [{json:{accepted:true,mode:'test',eventId:b.eventId,route:routes[b.type]}}];"
+      }
+    },
+    {
+      "id": "375729cd-3c23-490e-b981-d202b5f45064",
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Authenticated booking event": {
+      "main": [
+        [
+          {
+            "node": "Route synthetic event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route synthetic event": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
