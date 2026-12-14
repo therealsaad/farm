@@ -30,8 +30,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 
 ## 5. Cinematic UI
 - [x] 5.1 Editorial visual tokens, responsive shell, light/dark theme and homepage foundation; CI passed, merged PR #22.
-- [ ] 5.2 Immersive homepage, original illustrations, parallax, destination links, search handoff and concierge language shortcuts; CI pending.
-- [ ] 5.3 Property detail, reservation and checkout.
+- [x] 5.2 Immersive homepage, original illustrations, parallax, destination links, search handoff and concierge language shortcuts; CI passed, merged PR #23.
+- [ ] 5.3 Editorial property detail, approved photo gallery and zoom, calendar, reservation summary and sandbox checkout; CI pending. Existing external Street View, owner interior panorama support pending.
 - [ ] 5.4 Customer, owner and platform dashboards.
 
 ## 6. Motion
