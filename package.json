@@ -17,7 +17,8 @@
     "showcase:config": "node scripts/showcase-config.mjs --local-demo",
     "showcase:seed": "node --env-file=.showcase/local.env scripts/showcase-seed.mjs",
     "showcase:backend": "node --env-file=.showcase/local.env backend/server.js",
-    "showcase:qwen": "node --env-file=.showcase/local.env scripts/showcase-qwen.mjs"
+    "showcase:qwen": "node --env-file=.showcase/local.env scripts/showcase-qwen.mjs",
+    "showcase:preflight": "node --env-file=.showcase/local.env scripts/showcase-preflight.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

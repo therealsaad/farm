@@ -45,7 +45,9 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 7.3 Scheduled sandbox reminders, daily report, heartbeat and bounded recovery; CI passed, merged PR #30.
 
 ## 8. Release
-- [ ] 8.1 Local showcase config and fresh synthetic fixtures, real-model smoke command, login integrity cleanup and Chromium E2E CI; implementation pending CI. Physical voice and actual n8n tests remain local gates.
+- [x] 8.1 Local showcase config and fresh synthetic fixtures, real-model smoke command, login integrity cleanup and Chromium E2E CI; CI passed, merged PR #31. Physical voice and actual n8n tests remain local gates.
+- [x] 8.2 Browser integration: mobile navigation fix and 320/390/768px regression passed on both PR #31 runs.
+- [ ] 8.3 Read-only local preflight, final recording and submission guide; source prepared, actual laptop checks and submission remain open.
 - [ ] Live Atlas initialization and scoped credentials; rotate exposed credentials, migrate accounts and data.
 - [ ] Email verification, password recovery, MFA for privileged roles, security/abuse review.
 - [ ] Staging browser E2E, load/backup/restore, accessibility, monitoring.

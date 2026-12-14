@@ -42,3 +42,6 @@ Both initial Chromium runs (49265876860 and 49265893797) reached the mobile navi
 
 ## Rehearsal (target 2:40)
 0:00–0:10 introduce yourself and FunFarm 2.0. 0:10–0:30 explain fragmented discovery and uncertain availability. 0:30–0:55 show the homepage and stack (Next.js, MongoDB, local Qwen and n8n). 0:55–1:20 use a tested concierge query: Nashik, pool, 12 guests, maximum ₹2000 per hour; if real model fails, disclose and show structured search. 1:20–1:55 open Demo Sage Retreat, gallery, choose a future unreserved four-hour slot, show ₹7200 test quote and simulate success. 1:55–2:20 run local n8n tick and verify receipt notification and matching event ID, if actual runtime passes; otherwise disclose pending integration. 2:20–2:40 show dashboard and explain result, fictional data and sandbox limits. Record vertically, keep credentials and any other personal information off-screen. This is a rehearsal guide, not a recorded or verified demo.
+
+## Final CI result
+PR #31 merged at 2d539e72809ca5d49399618de7b5820627488967 after push run 49269195809 and PR run 49269201202 passed all four jobs each, including real Chromium. Local Qwen, voice and n8n are not validated by these runs. See FINAL_SHOWCASE.md for local preflight and submission preparation.
