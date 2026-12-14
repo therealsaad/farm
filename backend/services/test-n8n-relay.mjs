@@ -1,18 +1,14 @@
 import {randomUUID} from 'node:crypto';
 import {assertTestOrderMode} from './test-payment-orders.mjs';
 const endpoint='http://127.0.0.1:5678/webhook/funfarm-showcase';
-const routes=Object.freeze({'test.booking.confirmed':'booking_confirmation','test.payment.reconciliation_required':'reconciliation_alert','test.payment.refunded':'refund_update'});
+import {ROUTES as routes,envelope,EVENT_ID} from './test-workflow-contract.mjs';
+export {envelope};
 const maxAttempts=5;
-const id=/^[a-f0-9]{24}$/i;
-export function envelope(row){
- const p=row.payload;
- if(row.mode!=='test'||!Object.hasOwn(routes,row.type)||typeof row.eventId!=='string'||row.eventId.length>150||!p||p.mode!=='test'||p.schemaVersion!==1||!id.test(p.reservationId)||!id.test(p.orderId)||String(row.entityId)!==p.reservationId||!['captured','refunded','authorized','failed','created'].includes(p.paymentStatus)||!['held','confirmed','expired','cancelled'].includes(p.reservationStatus)||!['none','confirmed','review_required','refunded_review'].includes(p.resolution))throw Error('Invalid test outbox event');
- return {eventId:row.eventId,type:row.type,mode:'test',schemaVersion:1,reservationId:p.reservationId,orderId:p.orderId,paymentStatus:p.paymentStatus,reservationStatus:p.reservationStatus,resolution:p.resolution};
-}
-export async function relayOne(db,{secret,fetchImpl=fetch,now=()=>new Date(),eventId}={}){
+export async function relayOne(db,{secret,fetchImpl=fetch,now=()=>new Date(),eventId,collection='test_outbox_events'}={}){
  assertTestOrderMode();if(db.databaseName!=='funfarm_v2')throw Error('Unexpected database');
  if(typeof secret!=='string'||!/^[a-f0-9]{64}$/i.test(secret))throw Error('Configure a dedicated random 32-byte hex relay credential');
- const col=db.collection('test_outbox_events'),at=now(),lease=randomUUID();
+ if(!['test_outbox_events','test_workflow_events'].includes(collection)||eventId!==undefined&&(typeof eventId!=='string'||!EVENT_ID.test(eventId)))throw Error('Invalid relay scope');
+ const col=db.collection(collection),at=now(),lease=randomUUID();
  const scope={mode:'test',...(eventId?{eventId}:{})};
  const eligible={$or:[{status:'pending', $or:[{nextAttemptAt:{$exists:false}},{nextAttemptAt:{$lte:at}}]},{status:'processing',leaseUntil:{$lte:at}}]};
  await col.updateMany({...scope,...eligible,attempts:{$gte:maxAttempts}},{$set:{status:'failed',lastError:'retry_limit',updatedAt:at},$unset:{leaseToken:'',leaseUntil:''}});

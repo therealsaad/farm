@@ -1,5 +1,5 @@
 {
-  "name": "FunFarm Showcase — sandbox event router",
+  "name": "FunFarm Showcase — durable sandbox workflow delivery",
   "active": false,
   "nodes": [
     {
@@ -22,7 +22,7 @@
     },
     {
       "id": "0177e1de-8103-43a1-8ce9-334a48ce09aa",
-      "name": "Route synthetic event",
+      "name": "Validate event reference",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -30,7 +30,29 @@
         0
       ],
       "parameters": {
-        "jsCode": "const b = $input.first().json.body;\nconst routes = {'test.booking.confirmed':'booking_confirmation','test.payment.reconciliation_required':'reconciliation_alert','test.payment.refunded':'refund_update'};\nif (!b || b.mode !== 'test' || b.schemaVersion !== 1 || typeof b.eventId !== 'string' || !Object.hasOwn(routes,b.type)) throw new Error('Unsupported synthetic event');\nreturn [{json:{accepted:true,mode:'test',eventId:b.eventId,route:routes[b.type]}}];"
+        "jsCode": "const b = $input.first().json.body;\nconst types = ['test.booking.confirmed','test.payment.reconciliation_required','test.payment.refunded','test.owner.approved','test.owner.rejected','test.support.requested'];\nif (!b || b.mode !== 'test' || b.schemaVersion !== 1 || typeof b.eventId !== 'string' || !/^[A-Za-z0-9_.:-]{1,200}$/.test(b.eventId) || !types.includes(b.type)) throw new Error('Unsupported synthetic event');\nreturn [{json:{eventId:b.eventId,type:b.type}}];"
+      }
+    },
+    {
+      "id": "39be724d-3aac-46f0-9fb3-51a965f6e991",
+      "name": "Persist deduplicated outputs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5000/internal/test-workflows/receive",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 7000
+        }
       }
     },
     {
@@ -39,7 +61,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        480,
+        720,
         0
       ],
       "parameters": {
@@ -53,14 +75,25 @@
       "main": [
         [
           {
-            "node": "Route synthetic event",
+            "node": "Validate event reference",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Route synthetic event": {
+    "Validate event reference": {
+      "main": [
+        [
+          {
+            "node": "Persist deduplicated outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist deduplicated outputs": {
       "main": [
         [
           {

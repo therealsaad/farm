@@ -34,8 +34,10 @@ export async function automationMonitor(db,user,status='all',now=new Date()){
  if(user.role!=='superadmin')throw fail(403,'Superadmin access required');
  const allowed=['pending','processing','delivered','failed'];
  if(typeof status!=='string'||!['all',...allowed].includes(status))throw fail(400,'Invalid delivery status');
- const col=db.collection('test_outbox_events'),scope={mode:'test'},filter={...scope,...(status==='all'?{}:{status})};
- const [groups,rows,stale]=await Promise.all([col.aggregate([{$match:scope},{$group:{_id:'$status',count:{$sum:1}}}],options).toArray(),col.find(filter,{projection:{_id:0,eventId:1,type:1,status:1,attempts:1,createdAt:1,deliveredAt:1,nextAttemptAt:1,lastError:1,route:1}}).sort({createdAt:-1}).limit(50).maxTimeMS(5000).toArray(),col.countDocuments({...scope,status:'processing',leaseUntil:{$lte:now}},options)]);
- const counts=Object.fromEntries(allowed.map(s=>[s,0]));for(const g of groups)if(Object.hasOwn(counts,g._id))counts[g._id]=g.count;
- return {mode:'test',asOf:now,counts,staleLeases:stale,events:rows.map(r=>({eventId:r.eventId,type:r.type,status:r.status,attempts:r.attempts??0,createdAt:r.createdAt,deliveredAt:r.deliveredAt??null,nextAttemptAt:r.nextAttemptAt??null,route:['booking_confirmation','reconciliation_alert','refund_update'].includes(r.route)?r.route:null,error:['delivery_failed','retry_limit'].includes(r.lastError)?r.lastError:null})),limit:50};
+ const scope={mode:'test'},filter={...scope,...(status==='all'?{}:{status})};
+ const sources=['test_outbox_events','test_workflow_events'].map(name=>db.collection(name));
+ const parts=await Promise.all(sources.map(col=>Promise.all([col.aggregate([{$match:scope},{$group:{_id:'$status',count:{$sum:1}}}],options).toArray(),col.find(filter,{projection:{_id:0,eventId:1,type:1,status:1,attempts:1,createdAt:1,deliveredAt:1,nextAttemptAt:1,lastError:1,route:1}}).sort({createdAt:-1}).limit(50).maxTimeMS(5000).toArray(),col.countDocuments({...scope,status:'processing',leaseUntil:{$lte:now}},options)])));
+ const groups=parts.flatMap(p=>p[0]),rows=parts.flatMap(p=>p[1]).sort((a,b)=>+b.createdAt-+a.createdAt).slice(0,50),stale=parts.reduce((n,p)=>n+p[2],0);
+ const counts=Object.fromEntries(allowed.map(s=>[s,0]));for(const g of groups)if(Object.hasOwn(counts,g._id))counts[g._id]+=g.count;
+ return {mode:'test',asOf:now,counts,staleLeases:stale,events:rows.map(r=>({eventId:r.eventId,type:r.type,status:r.status,attempts:r.attempts??0,createdAt:r.createdAt,deliveredAt:r.deliveredAt??null,nextAttemptAt:r.nextAttemptAt??null,route:['booking_confirmation','reconciliation_alert','refund_update','owner_approval','owner_rejection','support_triage'].includes(r.route)?r.route:null,error:['delivery_failed','retry_limit'].includes(r.lastError)?r.lastError:null})),limit:50};
 }

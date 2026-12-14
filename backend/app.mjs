@@ -18,6 +18,7 @@ import {createConciergeTools} from './services/concierge-tools.mjs';
 import {detectLanguage,tr,LANGUAGES} from '../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from './services/concierge-chat.mjs';
 import {dashboardAnalytics,automationMonitor} from './services/dashboard-analytics.mjs';
+import {receiveWorkflow,validateReceiverKey,receiverAuthorized,createSupport,workflowInbox} from './services/test-workflow-delivery.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -30,7 +31,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null,workflowReceiverKey=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -42,6 +43,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  if(enablePropertyMedia&&!enableOwnerProperties)throw Error('Property media requires isolated owner properties');
  if(enablePropertyDiscovery&&!enablePropertyMedia)throw Error('Property discovery requires isolated property media');
  if(conciergeModel)assertTestOrderMode();
+ if(workflowReceiverKey!==null){assertTestOrderMode();validateReceiverKey(workflowReceiverKey);if(!client)throw Error('Workflow receiver requires database client');}
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -49,6 +51,12 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
   res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
   next();
  });
+ if(workflowReceiverKey!==null){
+  app.post('/internal/test-workflows/receive',(req,_res,next)=>{
+   if(req.get('origin')||req.get('cookie')||!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!receiverAuthorized(workflowReceiverKey,req.get('x-funfarm-receiver-key')))return next(fail(403,'Local workflow authentication required'));
+   next();
+  },express.json({limit:'4kb'}),wrap(async(req,res)=>res.json(await receiveWorkflow(db,req.body))));
+ }
  // A provider-to-server route has its own authentication, not browser cookies.
  // Mount only the explicit test route before the browser Origin/JSON middleware.
  if(testWebhookSecret!==null){
@@ -291,6 +299,12 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
   app.post('/api/property-publication/owner/:propertyId',protect,wrap(async(req,res)=>{await rate('publish-submit:'+String(req.user._id),30);res.json({success:true,property:await submitPublication(client,db,req.user._id,req.params.propertyId,req.body)});}));
   app.get('/api/property-publication/reviews',protect,wrap(async(req,res)=>res.json({success:true,...await reviewQueue(db,req.user._id,req.query)})));
   app.post('/api/property-publication/reviews/:propertyId',protect,wrap(async(req,res)=>{await rate('publish-review:'+String(req.user._id),60);res.json({success:true,property:await reviewPublication(client,db,req.user._id,req.params.propertyId,req.body)});}));
+ }
+ app.get('/api/workflows/capabilities',protect,(_req,res)=>res.json({success:true,enabled:workflowReceiverKey!==null}));
+ if(workflowReceiverKey!==null){
+  app.get('/api/workflows/inbox',protect,wrap(async(req,res)=>res.json({success:true,items:await workflowInbox(db,req.user)})));
+  app.get('/api/workflows/platform',protect,wrap(async(req,res)=>res.json({success:true,items:await workflowInbox(db,req.user,true)})));
+  app.post('/api/workflows/support',protect,wrap(async(req,res)=>{await rate('test-support:'+String(req.user._id),6);res.status(201).json({success:true,ticket:await createSupport(client,db,req.user._id,req.body)})}));
  }
  app.get('/api/dashboard/analytics',protect,wrap(async(req,res)=>{
   if(Object.keys(req.query).some(k=>!['scope','days'].includes(k)))throw fail(400,'Unsupported analytics filter');
