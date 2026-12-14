@@ -10,9 +10,8 @@ const _dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 const _spaceMono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-space-mono" });
 
 export const metadata: Metadata = {
-  title: 'FunFarm - Discover & Book Premium Farmhouses',
-  description: 'Find and book the perfect farmhouse for your next getaway. AI-powered search, verified listings, and seamless booking experience.',
-  generator: 'v0.app',
+  title: { default: 'FunFarm — A little closer to nature', template: '%s | FunFarm' },
+  description: 'Explore countryside retreats, discover properties with a multilingual concierge and check FunFarm inventory.',
   icons: {
     icon: [
       {
@@ -33,7 +32,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#2d6a4f',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f7f4eb' }, { media: '(prefers-color-scheme: dark)', color: '#101e19' }],
   userScalable: true,
 }
 

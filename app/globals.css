@@ -4,31 +4,31 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.98 0.002 100);
-  --foreground: oklch(0.18 0.02 75);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 75);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 75);
-  --primary: oklch(0.45 0.12 155);
-  --primary-foreground: oklch(0.99 0.005 100);
-  --secondary: oklch(0.95 0.015 85);
-  --secondary-foreground: oklch(0.25 0.03 75);
-  --muted: oklch(0.94 0.01 90);
-  --muted-foreground: oklch(0.5 0.02 75);
-  --accent: oklch(0.65 0.17 55);
-  --accent-foreground: oklch(0.99 0.005 100);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.90 0.01 90);
-  --input: oklch(0.90 0.01 90);
-  --ring: oklch(0.45 0.12 155);
+  --background: #f7f4eb;
+  --foreground: #182d25;
+  --card: #fffdf6;
+  --card-foreground: #182d25;
+  --popover: #fffdf6;
+  --popover-foreground: #182d25;
+  --primary: #214c3b;
+  --primary-foreground: #fffdf6;
+  --secondary: #e4e9dd;
+  --secondary-foreground: #21392c;
+  --muted: #e9e8dd;
+  --muted-foreground: #526359;
+  --accent: #b68b4f;
+  --accent-foreground: #172b23;
+  --destructive: #a52732;
+  --destructive-foreground: #fffdf6;
+  --border: #bfc8bc;
+  --input: #a6b2a6;
+  --ring: #376c50;
   --chart-1: oklch(0.45 0.12 155);
   --chart-2: oklch(0.65 0.17 55);
   --chart-3: oklch(0.55 0.08 200);
   --chart-4: oklch(0.75 0.15 85);
   --chart-5: oklch(0.60 0.10 30);
-  --radius: 0.75rem;
+  --radius: 1rem;
   --sidebar: oklch(0.20 0.03 155);
   --sidebar-foreground: oklch(0.95 0.01 100);
   --sidebar-primary: oklch(0.55 0.15 155);
@@ -40,25 +40,25 @@
 }
 
 .dark {
-  --background: oklch(0.15 0.02 155);
-  --foreground: oklch(0.95 0.01 100);
-  --card: oklch(0.19 0.025 155);
-  --card-foreground: oklch(0.95 0.01 100);
-  --popover: oklch(0.19 0.025 155);
-  --popover-foreground: oklch(0.95 0.01 100);
-  --primary: oklch(0.55 0.15 155);
-  --primary-foreground: oklch(0.99 0.005 100);
-  --secondary: oklch(0.25 0.03 155);
-  --secondary-foreground: oklch(0.95 0.01 100);
-  --muted: oklch(0.25 0.03 155);
-  --muted-foreground: oklch(0.65 0.03 100);
-  --accent: oklch(0.70 0.17 55);
-  --accent-foreground: oklch(0.15 0.02 75);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.28 0.03 155);
-  --input: oklch(0.28 0.03 155);
-  --ring: oklch(0.55 0.15 155);
+  --background: #101e19;
+  --foreground: #f1eee4;
+  --card: #182b24;
+  --card-foreground: #f1eee4;
+  --popover: #182b24;
+  --popover-foreground: #f1eee4;
+  --primary: #b4d6b5;
+  --primary-foreground: #10251b;
+  --secondary: #293c32;
+  --secondary-foreground: #f1eee4;
+  --muted: #293c32;
+  --muted-foreground: #b8c7b9;
+  --accent: #d6b17a;
+  --accent-foreground: #18251c;
+  --destructive: #ff9297;
+  --destructive-foreground: #291719;
+  --border: #43584b;
+  --input: #718779;
+  --ring: #a4d0ac;
   --chart-1: oklch(0.55 0.15 155);
   --chart-2: oklch(0.70 0.17 55);
   --chart-3: oklch(0.60 0.10 200);
@@ -76,6 +76,7 @@
 
 @theme inline {
   --font-sans: var(--font-dm-sans), 'DM Sans', system-ui, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
   --font-mono: var(--font-space-mono), 'Space Mono', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -122,4 +123,38 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* Shared editorial primitives. All content remains visible without JS. */
+:root { --ff-forest: #102d24; --ff-ivory: #f7f4eb; --ff-sage: #b4d6b5; --ff-gold: #d6b17a; --ff-nav-height: 72px; }
+html { scroll-padding-top: calc(var(--ff-nav-height) + 16px); }
+body { overflow-wrap: break-word; }
+:where(a,button,input,select,textarea,[tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.ff-shell { width: min(100% - 2.5rem, 80rem); margin-inline: auto; }
+.ff-kicker { font-size: .72rem; line-height: 1.6; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; }
+.ff-display { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.045em; line-height: 1.04; }
+.ff-button { display: inline-flex; align-items: center; justify-content: center; gap: .65rem; min-height: 48px; border-radius: 999px; padding: .7rem 1.25rem; font-weight: 600; font-size: .9rem; text-align: center; border: 1px solid transparent; }
+.ff-button-primary { background: var(--primary); color: var(--primary-foreground); }
+.ff-button-outline { border-color: var(--border); color: var(--foreground); }
+.ff-card { border: 1px solid var(--border); background: var(--card); border-radius: 1.4rem; overflow: hidden; }
+.ff-card-image { aspect-ratio: 16 / 10; overflow: hidden; }
+.ff-card-image > img { width: 100%; height: 100%; object-fit: cover; }
+.ff-hero-art { background: #102d24; }
+.ff-hero-art img { width: 100%; height: 100%; object-fit: cover; }
+.ff-hero-content { position: relative; isolation: isolate; }
+.ff-hero-content :focus-visible { outline-color: #e3c69d; }
+@media (prefers-reduced-motion: no-preference) {
+ .ff-button, .ff-card { transition: transform 220ms ease, box-shadow 220ms ease, background-color 220ms ease, border-color 220ms ease; }
+ .ff-button:hover { transform: translateY(-2px); }
+ .ff-card:hover { transform: translateY(-4px); box-shadow: 0 14px 32px #132c2410; border-color: var(--ring); }
+ .ff-card-image > img { transition: transform 600ms cubic-bezier(.2,.8,.2,1); }
+ .ff-card:hover .ff-card-image > img { transform: scale(1.045); }
+ .ff-entrance { animation: ff-reveal 720ms cubic-bezier(.2,.75,.25,1) both; }
+ .ff-orbit { animation: ff-orbit 4s ease-in-out 2; }
+ @keyframes ff-reveal { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+ @keyframes ff-orbit { 0%,100% { transform: scale(.95); opacity: .55; } 50% { transform: scale(1.06); opacity: .85; } }
+}
+@media (prefers-reduced-motion: reduce) {
+ [data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="dropdown-menu-content"] { animation: none !important; transition: none !important; }
+ .ff-entrance, .ff-orbit { animation: none !important; }
 }

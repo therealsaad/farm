@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic]
 permissions:
   contents: read
 concurrency:
