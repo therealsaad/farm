@@ -130,7 +130,7 @@
 html { scroll-padding-top: calc(var(--ff-nav-height) + 16px); }
 body { overflow-wrap: break-word; }
 :where(a,button,input,select,textarea,[tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
-.ff-shell { width: min(100% - 2.5rem, 80rem); margin-inline: auto; }
+.ff-shell { width: min(calc(100% - 2.5rem), 80rem); margin-inline: auto; min-width: 0; }
 .ff-kicker { font-size: .72rem; line-height: 1.6; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; }
 .ff-display { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.045em; line-height: 1.04; }
 .ff-button { display: inline-flex; align-items: center; justify-content: center; gap: .65rem; min-height: 48px; border-radius: 999px; padding: .7rem 1.25rem; font-weight: 600; font-size: .9rem; text-align: center; border: 1px solid transparent; }
@@ -208,3 +208,13 @@ body { overflow-wrap: break-word; }
  @keyframes fern-wave{from{transform:rotate(-3deg)}to{transform:rotate(6deg)}}
 }
 @media(prefers-reduced-motion:reduce){.ff-fern *{animation:none!important;transition:none!important}}
+
+/* Keep the mobile header inside the viewport. Responsive hiding belongs on
+   a wrapper, not an unlayered .ff-button whose display overrides utilities. */
+@media (max-width: 480px) {
+ .ff-main-nav { width: calc(100% - 1.5rem); }
+ .ff-main-nav > a { gap: .45rem; }
+ .ff-main-nav > a > span { font-size: 1.35rem; }
+ .ff-main-nav > a > svg { width: 34px; height: 34px; }
+ .ff-cinema h1 { font-size: clamp(2.65rem, 10vw, 3.5rem); }
+}
