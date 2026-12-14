@@ -193,3 +193,18 @@ body { overflow-wrap: break-word; }
  .ff-story-layer { transform:none!important; }
  .ff-story-art { position:relative;top:auto; }
 }
+
+.ff-fern-body,.ff-fern-mouth,.ff-fern-eyes,.ff-fern-arm,.ff-fern-ring,.ff-fern-waves { transform-box:fill-box; transform-origin:center; }
+@media(prefers-reduced-motion:no-preference){
+ .ff-fern[data-state="idle"] .ff-fern-body { animation:fern-float 3s ease-in-out 2; }
+ .ff-fern[data-state="starting"] .ff-fern-ring,.ff-fern[data-state="listening"] .ff-fern-waves { animation:fern-pulse 1.4s ease-in-out infinite; }
+ .ff-fern[data-state="thinking"] .ff-fern-ring { animation:fern-turn 5s linear infinite; }
+ .ff-fern[data-state="speaking"] .ff-fern-mouth { animation:fern-talk .42s ease-in-out infinite alternate; }
+ .ff-fern[data-state="speaking"] .ff-fern-arm { animation:fern-wave 1s ease-in-out infinite alternate; }
+ @keyframes fern-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+ @keyframes fern-pulse{0%,100%{opacity:.35;transform:scale(.97)}50%{opacity:1;transform:scale(1.035)}}
+ @keyframes fern-turn{to{transform:rotate(360deg)}}
+ @keyframes fern-talk{from{transform:scaleY(.45)}to{transform:scaleY(1.2)}}
+ @keyframes fern-wave{from{transform:rotate(-3deg)}to{transform:rotate(6deg)}}
+}
+@media(prefers-reduced-motion:reduce){.ff-fern *{animation:none!important;transition:none!important}}
