@@ -47,7 +47,7 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 ## 8. Release
 - [x] 8.1 Local showcase config and fresh synthetic fixtures, real-model smoke command, login integrity cleanup and Chromium E2E CI; CI passed, merged PR #31. Physical voice and actual n8n tests remain local gates.
 - [x] 8.2 Browser integration: mobile navigation fix and 320/390/768px regression passed on both PR #31 runs.
-- [ ] 8.3 Read-only local preflight, final recording and submission guide; source prepared, actual laptop checks and submission remain open.
+- [x] 8.3 Preflight and final runbook source merged PR #32 after both CI runs passed. Registration reported complete; actual device checks and video submission remain open.
 - [ ] Live Atlas initialization and scoped credentials; rotate exposed credentials, migrate accounts and data.
 - [ ] Email verification, password recovery, MFA for privileged roles, security/abuse review.
 - [ ] Staging browser E2E, load/backup/restore, accessibility, monitoring.
@@ -57,3 +57,10 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 Talkora is out of scope. This document tracks source changes, not live service availability.
 
 Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged corrected PR #11. All further feature PRs target funfarm-v2, not main.
+
+## 9. Runtime evidence and release hardening
+- [ ] 9.1 Strict Qwen evaluation: verify actual tool arguments, auto language detection, positive and negative inventory cases. CI pending; run against real local model.
+- [ ] 9.2 Verify real local n8n router/scheduler, receipt delivery and duplicate prevention; collect runtime evidence without exposing credentials.
+- [ ] 9.3 Browser voice verification and latency measurement on target laptop; explicit fallback where offline recognition unavailable.
+- [ ] 9.4 Full recording rehearsal and submission video review.
+- [ ] 9.5 Separate production-readiness audit: account recovery, verification, privileged-role MFA, secret rotation, migration and operational monitoring. No live payment rollout or database changes without separate authorized production review.
