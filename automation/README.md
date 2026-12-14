@@ -26,3 +26,6 @@ See workflows/showcase-event-router.json and docs/SHOWCASE.md. Import into a pri
 
 ## Task 7.2 — durable sandbox outputs
 The existing workflow export now requires two separate Header Auth credentials (incoming x-funfarm-relay-key; outgoing x-funfarm-receiver-key). Import the updated workflow instead of activating both versions. See docs/WORKFLOW_DELIVERY.md. The workflow validates event references, calls the loopback backend receiver and only then returns its acknowledgment. No real external communications. MongoDB uniquely stores one output bundle per event ID, including test receipt and customer/owner inbox records. Local runtime import still requires testing.
+
+## Task 7.3 — scheduled sandbox orchestration
+Import the separate showcase-scheduler.json export alongside the durable router, attach its distinct local Header Auth credential and configure the operator-controlled scheduler as documented in docs/SCHEDULED_WORKFLOWS.md. One-minute ticks generate deduplicated in-app reminders and daily platform reports, process bounded relay work and recover eligible failed events once. Real n8n runtime verification remains pending.

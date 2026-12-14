@@ -19,6 +19,7 @@ import {detectLanguage,tr,LANGUAGES} from '../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from './services/concierge-chat.mjs';
 import {dashboardAnalytics,automationMonitor} from './services/dashboard-analytics.mjs';
 import {receiveWorkflow,validateReceiverKey,receiverAuthorized,createSupport,workflowInbox} from './services/test-workflow-delivery.mjs';
+import {schedulerTick} from './services/test-workflow-scheduler.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -31,7 +32,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null,workflowReceiverKey=null}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null,workflowReceiverKey=null,schedulerKey=null,schedulerRelayKey=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -44,6 +45,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  if(enablePropertyDiscovery&&!enablePropertyMedia)throw Error('Property discovery requires isolated property media');
  if(conciergeModel)assertTestOrderMode();
  if(workflowReceiverKey!==null){assertTestOrderMode();validateReceiverKey(workflowReceiverKey);if(!client)throw Error('Workflow receiver requires database client');}
+ if(schedulerKey!==null){assertTestOrderMode();validateReceiverKey(schedulerKey);validateReceiverKey(schedulerRelayKey);if(!workflowReceiverKey||schedulerKey===workflowReceiverKey||schedulerKey===schedulerRelayKey||workflowReceiverKey===schedulerRelayKey)throw Error('Separate scheduler, receiver and relay credentials required');}
  const app=express(),users=db.collection('users'),sessions=db.collection('sessions');
  const cookieOptions={httpOnly:true,secure:secureCookies,sameSite:'lax',path:'/'};
  app.disable('x-powered-by');
@@ -56,6 +58,15 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
    if(req.get('origin')||req.get('cookie')||!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!receiverAuthorized(workflowReceiverKey,req.get('x-funfarm-receiver-key')))return next(fail(403,'Local workflow authentication required'));
    next();
   },express.json({limit:'4kb'}),wrap(async(req,res)=>res.json(await receiveWorkflow(db,req.body))));
+ }
+ if(schedulerKey!==null){
+  app.post('/internal/test-workflows/tick',(req,_res,next)=>{
+   if(req.get('origin')||req.get('cookie')||!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!receiverAuthorized(schedulerKey,req.get('x-funfarm-scheduler-key')))return next(fail(403,'Local scheduler authentication required'));
+   next();
+  },express.json({limit:'1kb'}),wrap(async(req,res)=>{
+   if(!req.body||Array.isArray(req.body)||Object.keys(req.body).length)throw fail(400,'Empty scheduler request required');
+   const result=await schedulerTick(db,{secret:schedulerRelayKey});res.json(result);
+  }));
  }
  // A provider-to-server route has its own authentication, not browser cookies.
  // Mount only the explicit test route before the browser Origin/JSON middleware.
