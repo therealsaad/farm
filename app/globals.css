@@ -167,3 +167,14 @@ body { overflow-wrap: break-word; }
 .ff-destination:focus-within { outline:2px solid var(--ring); outline-offset:4px; }
 @media(prefers-reduced-motion:no-preference){ .ff-destination img { transition:transform 650ms cubic-bezier(.2,.75,.25,1); } .ff-destination:hover img,.ff-destination:focus-within img { transform:scale(1.055); } }
 @media(prefers-reduced-motion:reduce){ .ff-cinema-art { transform:none!important; will-change:auto; } }
+
+/* Motion 6.1: native composited interactions; WAAPI entrance primitives are opt-in. */
+@media (prefers-reduced-motion: no-preference) {
+ .ff-button:not(:disabled):active { transform:scale(.975); }
+ .ff-button > svg:last-child { transition:transform 180ms cubic-bezier(.2,.75,.25,1); }
+ .ff-button:not(:disabled):hover > svg:last-child { transform:translateX(2px); }
+ .ff-card:focus-within { border-color:var(--ring); }
+}
+@media (prefers-reduced-motion: reduce) {
+ .ff-button,.ff-card,.ff-card-image img,.ff-destination img { animation:none!important; transition:none!important; transform:none!important; }
+}

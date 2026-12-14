@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from 'next-themes'
 import { AuthProvider } from '@/lib/authContext'
+import RouteEntrance from '@/components/motion/route-entrance'
 import './globals.css'
 
 const _dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
@@ -47,6 +48,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           <AuthProvider>
             {children}
+            <RouteEntrance />
             <Toaster richColors position="top-right" />
             <Analytics />
           </AuthProvider>
