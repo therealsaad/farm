@@ -17,6 +17,7 @@ import {searchProperties,propertyDetail,publicPhoto,availability} from './servic
 import {createConciergeTools} from './services/concierge-tools.mjs';
 import {detectLanguage,tr,LANGUAGES} from '../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from './services/concierge-chat.mjs';
+import {dashboardAnalytics,automationMonitor} from './services/dashboard-analytics.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -291,6 +292,17 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
   app.get('/api/property-publication/reviews',protect,wrap(async(req,res)=>res.json({success:true,...await reviewQueue(db,req.user._id,req.query)})));
   app.post('/api/property-publication/reviews/:propertyId',protect,wrap(async(req,res)=>{await rate('publish-review:'+String(req.user._id),60);res.json({success:true,property:await reviewPublication(client,db,req.user._id,req.params.propertyId,req.body)});}));
  }
+ app.get('/api/dashboard/analytics',protect,wrap(async(req,res)=>{
+  if(Object.keys(req.query).some(k=>!['scope','days'].includes(k)))throw fail(400,'Unsupported analytics filter');
+  await rate('dashboard-analytics:'+String(req.user._id),60);
+  res.json({success:true,analytics:await dashboardAnalytics(db,req.user,req.query.scope??'customer',req.query.days??'30')});
+ }));
+ app.get('/api/dashboard/automation',protect,wrap(async(req,res)=>{
+  if(req.user.role!=='superadmin')throw fail(403,'Superadmin access required');
+  if(Object.keys(req.query).some(k=>k!=='status'))throw fail(400,'Unsupported monitor filter');
+  await rate('dashboard-automation:'+String(req.user._id),60);
+  res.json({success:true,monitor:await automationMonitor(db,req.user,req.query.status??'all')});
+ }));
  app.get('/api/management',protect,wrap(async(req,res)=>{
   if(!['admin','superadmin'].includes(req.user.role))throw fail(403,'Management access required');
   const all=req.user.role==='superadmin',filter=all?{}:{ownerId:req.user._id};
