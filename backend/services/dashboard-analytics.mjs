@@ -1,3 +1,4 @@
+import {schedulerHealth} from './test-workflow-scheduler.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const day=86400000,offset=19800000;
 export const PERIODS=[7,30,90];
@@ -39,5 +40,5 @@ export async function automationMonitor(db,user,status='all',now=new Date()){
  const parts=await Promise.all(sources.map(col=>Promise.all([col.aggregate([{$match:scope},{$group:{_id:'$status',count:{$sum:1}}}],options).toArray(),col.find(filter,{projection:{_id:0,eventId:1,type:1,status:1,attempts:1,createdAt:1,deliveredAt:1,nextAttemptAt:1,lastError:1,route:1}}).sort({createdAt:-1}).limit(50).maxTimeMS(5000).toArray(),col.countDocuments({...scope,status:'processing',leaseUntil:{$lte:now}},options)])));
  const groups=parts.flatMap(p=>p[0]),rows=parts.flatMap(p=>p[1]).sort((a,b)=>+b.createdAt-+a.createdAt).slice(0,50),stale=parts.reduce((n,p)=>n+p[2],0);
  const counts=Object.fromEntries(allowed.map(s=>[s,0]));for(const g of groups)if(Object.hasOwn(counts,g._id))counts[g._id]+=g.count;
- return {mode:'test',asOf:now,counts,staleLeases:stale,events:rows.map(r=>({eventId:r.eventId,type:r.type,status:r.status,attempts:r.attempts??0,createdAt:r.createdAt,deliveredAt:r.deliveredAt??null,nextAttemptAt:r.nextAttemptAt??null,route:['booking_confirmation','reconciliation_alert','refund_update','owner_approval','owner_rejection','support_triage'].includes(r.route)?r.route:null,error:['delivery_failed','retry_limit'].includes(r.lastError)?r.lastError:null})),limit:50};
+ return {mode:'test',asOf:now,scheduler:await schedulerHealth(db,now),counts,staleLeases:stale,events:rows.map(r=>({eventId:r.eventId,type:r.type,status:r.status,attempts:r.attempts??0,createdAt:r.createdAt,deliveredAt:r.deliveredAt??null,nextAttemptAt:r.nextAttemptAt??null,route:['booking_confirmation','reconciliation_alert','refund_update','owner_approval','owner_rejection','support_triage'].includes(r.route)?r.route:null,error:['delivery_failed','retry_limit'].includes(r.lastError)?r.lastError:null})),limit:50};
 }

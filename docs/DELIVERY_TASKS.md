@@ -41,8 +41,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 
 ## 7. n8n
 - [ ] 7.1 Local sandbox relay with header authentication, leases, bounded retries and acknowledged event IDs; CI passed, merged PR #19. Production signed delivery and receiver-side durable deduplication remain pending.
-- [ ] 7.2 Durable sandbox n8n receiver, booking/receipt/owner/support outputs and role-scoped inboxes; CI pending. External messaging and actual n8n import remain pending.
-- [ ] 7.3 Reminders, reports, observability and failure recovery.
+- [x] 7.2 Durable sandbox n8n receiver, booking/receipt/owner/support outputs and role-scoped inboxes; CI passed, merged PR #29. External messaging and actual n8n import remain pending.
+- [ ] 7.3 Scheduled sandbox reminders, daily report, heartbeat and bounded recovery; CI pending.
 
 ## 8. Release
 - [ ] Live Atlas initialization and scoped credentials; rotate exposed credentials, migrate accounts and data.

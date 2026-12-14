@@ -38,8 +38,11 @@ try{
  if(process.env.FUNFARM_ENABLE_EXTERNAL_DISCOVERY==='true'){const {createGooglePlaces}=await import('./providers/google-places.mjs');externalPlaces=createGooglePlaces({key:process.env.FUNFARM_GOOGLE_PLACES_KEY});}
  const workflowReceiverKey=process.env.FUNFARM_ENABLE_TEST_WORKFLOWS==='true'?(process.env.FUNFARM_N8N_RECEIVER_KEY||''):null;
  if(workflowReceiverKey!==null){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();}
+ const schedulerKey=process.env.FUNFARM_ENABLE_TEST_SCHEDULER==='true'?(process.env.FUNFARM_N8N_SCHEDULER_KEY||''):null;
+ const schedulerRelayKey=schedulerKey!==null?process.env.FUNFARM_N8N_RELAY_KEY:null;
+ if(schedulerKey!==null&&process.env.FUNFARM_ENABLE_N8N_RELAY!=='true')throw Error('Enable local relay before scheduler');
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,externalPlaces,workflowReceiverKey});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey});
  const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}
