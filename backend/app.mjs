@@ -15,6 +15,7 @@ import {MAX_UPLOAD_BYTES} from './services/property-image.mjs';
 import {getPublication,submitPublication,reviewQueue,reviewPublication} from './services/property-publication.mjs';
 import {searchProperties,propertyDetail,publicPhoto,availability} from './services/property-discovery.mjs';
 import {createConciergeTools} from './services/concierge-tools.mjs';
+import {detectLanguage,tr,LANGUAGES} from '../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from './services/concierge-chat.mjs';
 const {ObjectId}=mongoose.mongo;
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -140,7 +141,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  }));
  // Authenticated read-only tool gateway; no model credentials or write tools.
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
- app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel}));
+ app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,languages:LANGUAGES}));
  app.post('/api/concierge/tools/:tool',protect,wrap(async(req,res)=>{
   const name=req.params.tool;
   if(!['search_inventory','get_property','check_availability'].includes(name))throw fail(404,'Unknown concierge tool');
@@ -150,7 +151,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  let activeChat=false;
  if(conciergeModel)app.post('/api/concierge/chat',protect,wrap(async(req,res)=>{
   assertTestOrderMode();
-  const messages=validateChat(req.body);
+  const messages=validateChat(req.body),language=detectLanguage(messages,req.body.language??'auto');
   if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
   activeChat=true;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
@@ -159,13 +160,13 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
    await rate('concierge-chat:'+String(req.user._id),8);
    await rate('concierge-chat-global',40);
    res.set('Content-Type','application/x-ndjson; charset=utf-8');res.set('X-Accel-Buffering','no');res.flushHeaders();
-   for await(const event of runConciergeChat({provider:conciergeModel,tools:concierge,messages,signal:controller.signal,availabilityEnabled:enablePropertyDiscovery})){
+   for await(const event of runConciergeChat({provider:conciergeModel,tools:concierge,messages,language,signal:controller.signal,availabilityEnabled:enablePropertyDiscovery})){
     if(res.destroyed||controller.signal.aborted)break;
     res.write(JSON.stringify(event)+'\n');
    }
   }catch(e){
    if(!res.headersSent)throw e;
-   if(!res.destroyed)res.write(JSON.stringify({type:'error',text:'Concierge could not complete this search. Try again or use structured search.'})+'\n');
+   if(!res.destroyed)res.write(JSON.stringify({type:'error',language,text:tr(language,'error')})+'\n');
   }finally{clearTimeout(timer);res.off('close',closed);activeChat=false;if(res.headersSent&&!res.destroyed)res.end();}
  }));
  app.post('/api/reservations/hold',protect,wrap(async(req,res)=>{

@@ -24,8 +24,8 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 
 ## 4. AI concierge
 - [x] 4.1 Read-only inventory search, property lookup and availability tools; CI passed, merged PR #16.
-- [ ] 4.2 Local Ollama tool planner, streamed grounded chat, property cards and abuse limits; CI pending. Real model evaluation pending.
-- [ ] 4.3 English/Hindi/Marathi localization.
+- [x] 4.2 Local Ollama tool planner, streamed grounded chat, property cards and abuse limits; CI passed, merged PR #17. Real model evaluation pending.
+- [ ] 4.3 English/Hindi/Marathi/Hinglish chat localization, heuristic detection and language override; CI pending.
 - [ ] 4.4 Voice input/output and evaluation. Never invent availability or confirm payments.
 
 ## 5. Cinematic UI

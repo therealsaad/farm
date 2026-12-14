@@ -29,6 +29,12 @@ test('authenticated streamed concierge uses real persisted inventory and refuses
   const output=await events(res);assert.equal(output[0].type,'status');assert.equal(output.at(-1).type,'done');
   const cards=output.find(e=>e.type==='cards').properties;assert.equal(cards.length,1);assert.equal(cards[0].slug,slug);assert.equal(cards[0].hourlyRatePaise,150001);assert.equal(cards[0].privateNote,undefined);assert.equal(cards[0].ownerId,undefined);
   const invalid=await events(await send(url,{messages:['unsupported']}));assert.equal(invalid.at(-1).type,'error');assert.ok(!invalid.some(x=>x.type==='cards'));
+  assert.equal((await send(url,{messages:['test'],language:'invalid'})).status,400);
+  for(const [message,language,preference] of [['मुझे विला चाहिए','hi','auto'],['मला व्हिला पाहिजे','mr','auto'],['pool wala villa dikhao','hinglish','auto'],['Find a villa','mr','mr']]){
+   const localized=await events(await send(url,{messages:[message],language:preference}));
+   assert.equal(localized[0].language,language);assert.equal(localized.at(-1).type,'done');
+   assert.deepEqual(localized.find(e=>e.type==='cards').properties,cards);
+  }
   const capabilities=await fetch(url+'/concierge/capabilities',{headers:{cookie}});assert.equal((await capabilities.json()).model,true);
   assert.equal(await db.collection('reservations').countDocuments({guestId:guest}),0);
   try{process.env.NODE_ENV='production';assert.throws(()=>createApp({...config,conciergeModel:planner}),/isolated local/)}finally{process.env.NODE_ENV='test'}
