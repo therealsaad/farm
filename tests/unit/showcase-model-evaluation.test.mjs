@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CASES,evaluateCase} from '../../lib/showcase-model-evaluation.mjs';
+import {detectLanguage} from '../../lib/concierge-language.mjs';
+const spec=CASES[0],args={city:'Nashik',guests:12,maxPricePaise:200000,type:'farmhouse',amenities:['pool']};
+const card={slug:spec.slug,mode:'test',city:'Nashik',maxGuests:16,hourlyRatePaise:180000,amenities:['pool']};
+const stream=(properties,language='en')=>[{type:'cards',language,properties},{type:'done',language}];
+const call=arguments_=>[{name:'search_inventory',arguments:arguments_}];
+test('all language probes exercise automatic detection',()=>{for(const s of CASES)assert.equal(detectLanguage([s.prompt],'auto'),s.language)});
+test('correct result alone cannot hide ignored filters',()=>{assert.equal(evaluateCase(spec,call(args),stream([card])),'pass');for(const key of Object.keys(args)){const incomplete={...args};delete incomplete[key];assert.equal(evaluateCase(spec,call(incomplete),stream([card])),'filter_mismatch')}assert.equal(evaluateCase(spec,call({...args,maxPricePaise:2000}),stream([card])),'filter_mismatch');assert.equal(evaluateCase(spec,[],stream([card])),'wrong_tool');assert.equal(evaluateCase(spec,call(args),stream([card],'hi')),'invalid_stream');assert.equal(evaluateCase(spec,call(args),stream([{...card,mode:'listing'}])),'wrong_match')});
+test('negative budget and capacity probes require exact filters and no matches',()=>{for(const s of CASES.slice(4)){const a={...args,guests:s.guests,maxPricePaise:s.max};assert.equal(evaluateCase(s,call(a),stream([])),'pass');assert.equal(evaluateCase(s,call(a),stream([card])),'unexpected_match');assert.equal(evaluateCase(s,call(args),stream([])),'filter_mismatch')}});
