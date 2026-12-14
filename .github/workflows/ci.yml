@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic, funfarm-v2-immersive-home, funfarm-v2-premium-booking, funfarm-v2-dashboards, funfarm-v2-motion, funfarm-v2-scroll-story, funfarm-v2-fern-3d]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic, funfarm-v2-immersive-home, funfarm-v2-premium-booking, funfarm-v2-dashboards, funfarm-v2-motion, funfarm-v2-scroll-story, funfarm-v2-fern-3d, funfarm-v2-workflows]
 permissions:
   contents: read
 concurrency:
@@ -63,4 +63,4 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs tests/db/mongo-owner-properties.test.mjs tests/db/mongo-property-media.test.mjs tests/db/mongo-property-discovery.test.mjs tests/db/mongo-concierge.test.mjs tests/db/mongo-concierge-chat.test.mjs tests/db/mongo-n8n-relay.test.mjs tests/db/mongo-dashboard-analytics.test.mjs
+          node --test tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs tests/db/mongo-owner-properties.test.mjs tests/db/mongo-property-media.test.mjs tests/db/mongo-property-discovery.test.mjs tests/db/mongo-concierge.test.mjs tests/db/mongo-concierge-chat.test.mjs tests/db/mongo-n8n-relay.test.mjs tests/db/mongo-dashboard-analytics.test.mjs tests/db/mongo-workflow-delivery.test.mjs

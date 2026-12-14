@@ -36,8 +36,10 @@ try{
  if(enableConcierge){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();const {createOllamaProvider}=await import('./providers/ai/ollama.mjs');conciergeModel=createOllamaProvider({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'});}
  let externalPlaces=null;
  if(process.env.FUNFARM_ENABLE_EXTERNAL_DISCOVERY==='true'){const {createGooglePlaces}=await import('./providers/google-places.mjs');externalPlaces=createGooglePlaces({key:process.env.FUNFARM_GOOGLE_PLACES_KEY});}
+ const workflowReceiverKey=process.env.FUNFARM_ENABLE_TEST_WORKFLOWS==='true'?(process.env.FUNFARM_N8N_RECEIVER_KEY||''):null;
+ if(workflowReceiverKey!==null){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();}
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,externalPlaces});
- const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,externalPlaces,workflowReceiverKey});
+ const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

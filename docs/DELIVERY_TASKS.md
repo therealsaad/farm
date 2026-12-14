@@ -37,11 +37,11 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 ## 6. Motion
 - [x] 6.1 Native reusable WAAPI/CSS entrances, scroll reveals, counters and reduced-motion support; CI passed, merged PR #26. Motion npm library deferred until lockfile can be resolved.
 - [x] 6.2 Pinned GSAP ScrollTrigger cinematic sequence, independently layered SVGs and static reduced-motion/mobile fallback; CI passed, merged PR #27.
-- [ ] 6.3 Original Fern SVG state-machine-style character and opt-in projected 3D concept viewer; CI pending. Rive/Three.js runtimes not installed.
+- [x] 6.3 Original Fern SVG state-machine-style character and opt-in projected 3D concept viewer; CI passed, merged PR #28. Rive/Three.js runtimes not installed.
 
 ## 7. n8n
 - [ ] 7.1 Local sandbox relay with header authentication, leases, bounded retries and acknowledged event IDs; CI passed, merged PR #19. Production signed delivery and receiver-side durable deduplication remain pending.
-- [ ] 7.2 Test workflow exports for booking notifications and owner alerts.
+- [ ] 7.2 Durable sandbox n8n receiver, booking/receipt/owner/support outputs and role-scoped inboxes; CI pending. External messaging and actual n8n import remain pending.
 - [ ] 7.3 Reminders, reports, observability and failure recovery.
 
 ## 8. Release

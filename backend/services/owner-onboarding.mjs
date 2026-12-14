@@ -77,6 +77,7 @@ export async function reviewOwnerApplication(client,db,actorId,applicationId,inp
   const changed=await col.updateOne({_id:aid,revision:a.revision,status:'pending'},{$set:patch},opts);
   if(changed.matchedCount!==1)throw fail(409,'Application changed');
   await event(db,a,actor,input.decision,opts,input.decision==='approved'?{manualChecks:{authorityConfirmed:true,adultRepresentativeConfirmed:true}}:{reason:input.reason});
+  await db.collection('test_workflow_events').insertOne({eventId:String(a._id)+':'+a.revision+':owner.'+input.decision,type:'test.owner.'+input.decision,entityId:a._id,status:'pending',mode:'test',createdAt:patch.reviewedAt,payload:{schemaVersion:1,mode:'test',entityId:String(a._id),ownerId:a.ownerId,revision:a.revision,decision:input.decision}},opts);
   return {application:publicApplication({...a,...patch}),duplicate:false};
  });
 }
