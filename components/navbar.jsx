@@ -61,7 +61,7 @@ export default function Navbar() {
 
   const navLinks = [
     { label: "Explore", href: "/search" },
-    { label: "How it Works", href: "/#how-it-works" },
+    { label: "Live Explore", href: "/explore-live" },
     { label: "Categories", href: "/#categories" },
     { label: "Contact", href: "/contact" },
   ];

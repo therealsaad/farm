@@ -29,7 +29,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -139,6 +139,17 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  app.get('/api/public-property-photos/:mediaId/:variant',wrap(async(req,res)=>{
   const bytes=await publicPhoto(db,req.params.mediaId,req.params.variant,enablePropertyDiscovery);res.set('Content-Type','image/webp');res.set('Content-Disposition','inline');res.send(bytes);
  }));
+ app.get('/api/external-discovery/capabilities',protect,(_req,res)=>res.json({success:true,enabled:!!externalPlaces}));
+ if(externalPlaces){
+  app.post('/api/external-discovery/search',protect,wrap(async(req,res)=>{
+   await rate('external-search:'+String(req.user._id),6);await rate('external-search-global',30);
+   res.json({success:true,places:await externalPlaces.search(req.body)});
+  }));
+  app.post('/api/external-discovery/photo',protect,wrap(async(req,res)=>{
+   await rate('external-photo:'+String(req.user._id),30);await rate('external-photo-global',120);
+   res.json({success:true,uri:await externalPlaces.photo(req.body)});
+  }));
+ }
  // Authenticated read-only tool gateway; no model credentials or write tools.
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
  app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,languages:LANGUAGES}));
