@@ -32,10 +32,10 @@ One scoped change at a time. Each item has a code review, targeted automated tes
 - [x] 5.1 Editorial visual tokens, responsive shell, light/dark theme and homepage foundation; CI passed, merged PR #22.
 - [x] 5.2 Immersive homepage, original illustrations, parallax, destination links, search handoff and concierge language shortcuts; CI passed, merged PR #23.
 - [x] 5.3 Editorial property detail, approved photo gallery and zoom, calendar, reservation summary and sandbox checkout; CI passed, merged PR #24. Existing external Street View, owner interior panorama support pending.
-- [ ] 5.4 Cinematic role-specific dashboard overview, database analytics and read-only n8n delivery monitoring; CI pending.
+- [x] 5.4 Cinematic role-specific dashboard overview, database analytics and read-only n8n delivery monitoring; CI passed, merged PR #25.
 
 ## 6. Motion
-- [ ] 6.1 Reusable Motion transitions and reduced-motion support.
+- [ ] 6.1 Native reusable WAAPI/CSS entrances, scroll reveals, counters and reduced-motion support; CI pending. Motion npm library deferred until lockfile can be resolved.
 - [ ] 6.2 Selected GSAP cinematic sequence with performance budget.
 - [ ] 6.3 Rive branded illustration; optional lazy-loaded 3D only when useful.
 
