@@ -41,3 +41,6 @@ Task 9.3 adds a local-session Voice diagnostics panel inside Concierge. Use its 
 
 ## Competition focus (16 Dec 2026)
 PR #35 passed ten CI jobs across push 49327510068 and PR 49327527637, including real n8n. This does not certify physical voice or real model. See COMPETITION_PLAYBOOK.md for the 16–19 Dec plan and judge questions. The expanded Chromium tests cover real structured fallback in a 540×960 portrait viewport, 3D interaction and four injected speech lifecycle samples. Simulated browser events are not acoustic accuracy evidence. Validate an existing recorded video locally with `python scripts/check-showcase-video.py path/to/video.mp4` (FFprobe required); it checks metadata only. Freeze new optional features before recording. No actual recording or submission performed.
+
+## Recording-ready rehearsal
+PR #40 passed all 11 CI jobs and repeated the real constrained model benchmark 6/6. The separate Integrated competition rehearsal workflow now checks the entire same-booking journey. See COMPETITION_PLAYBOOK.md for evidence and limits. Use a fresh dedicated local setup, Qwen 2.5 3B and structured planner (existing config overrides documented), and verify real n8n on the laptop. Do not use CI logs or screenshots as a substitute for an actual narrated demo.
