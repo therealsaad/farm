@@ -1,12 +1,15 @@
 import express from 'express';
-import { register, login, verify, logout } from '../controllers/authController.js';
-import { protect } from '../middleware/auth.js';
 
-const router = express.Router();
+import {createAuthController} from '../controllers/authController.js';
+export function createAuthRouter(context){
+ const {protect}=context;
+ const router=express.Router(),controller=createAuthController(context);
+ router.post('/api/auth/register',controller.register);
+ router.post('/api/auth/login',controller.login);
+ router.get('/api/auth/verify',protect,controller.verify);
+ router.post('/api/auth/logout',controller.logout);
+ router.get('/api/profile',protect,controller.profile);
+ router.patch('/api/profile',protect,controller.updateProfile);
 
-router.post('/register', register);
-router.post('/login', login);
-router.get('/verify', protect, verify);
-router.post('/logout', logout);
-
-export default router;
+ return router;
+}
