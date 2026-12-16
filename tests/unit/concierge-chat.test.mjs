@@ -44,3 +44,16 @@ test('candidate Qwen3 4B disables optional thinking; baseline request remains un
   assert.equal(await p.chooseTool({messages:[],tools:[]}),null);
  }
 });
+
+test('planner schema describes optional omission, hourly versus total budget and typed filters',async()=>{
+ const provider={chooseTool:async({tools,messages})=>{
+  const search=tools.find(t=>t.function.name==='search_inventory').function.parameters;
+  assert.match(search.properties.maxPricePaise.description,/75000/);
+  assert.match(search.properties.maxTotalPaise.description,/Only include with complete/);
+  assert.match(search.properties.slot.description,/omit/);
+  assert.equal(search.properties.guests.type,'integer');
+  assert.match(messages[0].content,/never emit null/);
+  return null;
+ }};
+ await collect(runConciergeChat({provider,tools:{},messages:validateChat({messages:['A villa in Pune']})}));
+});

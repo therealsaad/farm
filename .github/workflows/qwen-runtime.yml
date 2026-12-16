@@ -1,7 +1,7 @@
 name: Local Qwen model evaluation
 on:
   push:
-    branches: [funfarm-v2-model-runtime]
+    branches: [funfarm-v2-model-runtime, funfarm-v2-model-contract-refinement]
   workflow_dispatch:
 permissions:
   contents: read
