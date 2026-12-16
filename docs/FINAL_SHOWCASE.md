@@ -35,3 +35,6 @@ The Qwen probe now runs six cases: four automatic-language positive cases and ne
 
 ## Real n8n verification gate (Task 9.2)
 The new n8n-runtime CI job uses the actual pinned self-hosted n8n container and fresh synthetic MongoDB fixtures. See N8N_RUNTIME_VERIFICATION.md. A passing job verifies that version and isolated runner configuration, not the operator's laptop. Continue using private native local n8n for the showcase.
+
+## Voice and performance diagnostics
+Task 9.3 adds a local-session Voice diagnostics panel inside Concierge. Use its practice-only checkbox and read the selected fictional language sample. The capture is scored by normalized word edit distance, never submitted to the chat. Check mic API and local voice indicators; installed recognition packs and permissions must still be tested. Capture, first answer, completion and playback timestamps are separate measured phases. Run pnpm showcase:qwen for strict model cases plus load, prompt/evaluation durations and p50/p95 completed-case timings. The provider explicitly keeps the model resident for 5 minutes when Ollama permits; no speedup is claimed without before/after measurements. See VOICE_RUNTIME.md.
