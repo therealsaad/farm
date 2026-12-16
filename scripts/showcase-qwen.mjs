@@ -21,7 +21,7 @@ try{
   const provider={async chooseTool(input){const call=await model.chooseTool({...input,onTiming:value=>{timing=value}});if(call)calls.push(call);return call}};
   try{
    for await(const event of runConciergeChat({provider,tools,messages:validateChat({messages:[spec.prompt],language:'auto'}),language:'auto',availabilityEnabled:true}))events.push(event);
-   const result=evaluateCase(spec,calls,events),ms=Math.round(performance.now()-started);durations.push(ms);console.log('Case '+(i+1)+' '+spec.language+': '+result.toUpperCase()+' ('+ms+' ms) '+JSON.stringify(timing));if(result!=='pass')failures++;
+   const result=evaluateCase(spec,calls,events),ms=Math.round(performance.now()-started);durations.push(ms);console.log('Case '+(i+1)+' '+spec.language+': '+result.toUpperCase()+' ('+ms+' ms) '+JSON.stringify(timing));if(result!=='pass'){failures++;const a=calls[0]?.arguments;if(a&&typeof a==='object'&&!Array.isArray(a)){const bad=[];for(const [key,value] of Object.entries({city:'Nashik',guests:spec.guests,maxPricePaise:spec.max,type:'farmhouse',amenities:['pool']})){if(JSON.stringify(a[key])!==JSON.stringify(value))bad.push(key)}if(Object.keys(a).some(k=>!['city','guests','maxPricePaise','type','amenities'].includes(k)))bad.push('unexpectedFilters');console.log('Synthetic benchmark mismatch fields: '+JSON.stringify(bad))}}
   }catch{console.log('Case '+(i+1)+' '+spec.language+': FAIL (local model unavailable or invalid response)');failures++}
  }
  console.log('Completed case latency (includes failed evaluations): '+JSON.stringify(summarizeDurations(durations)));

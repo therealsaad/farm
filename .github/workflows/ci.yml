@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs tests/unit/test-cancellation-policy.test.mjs tests/unit/property-fields.test.mjs tests/unit/concierge-contract.test.mjs tests/unit/concierge-chat.test.mjs tests/unit/concierge-language.test.mjs tests/unit/concierge-voice.test.mjs tests/unit/google-places.test.mjs tests/unit/home-discovery.test.mjs tests/unit/stay-presentation.test.mjs tests/unit/motion-primitives.test.mjs tests/unit/scroll-story.test.mjs tests/unit/fern-retreat.test.mjs tests/unit/showcase-model-evaluation.test.mjs tests/unit/voice-diagnostics.test.mjs tests/unit/structured-search.test.mjs
+      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs tests/unit/test-cancellation-policy.test.mjs tests/unit/property-fields.test.mjs tests/unit/concierge-contract.test.mjs tests/unit/concierge-chat.test.mjs tests/unit/concierge-language.test.mjs tests/unit/concierge-voice.test.mjs tests/unit/google-places.test.mjs tests/unit/home-discovery.test.mjs tests/unit/stay-presentation.test.mjs tests/unit/motion-primitives.test.mjs tests/unit/scroll-story.test.mjs tests/unit/fern-retreat.test.mjs tests/unit/showcase-model-evaluation.test.mjs tests/unit/voice-diagnostics.test.mjs tests/unit/structured-search.test.mjs tests/unit/catalog-language.test.mjs
   web:
     runs-on: ubuntu-latest
     steps:
