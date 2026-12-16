@@ -68,3 +68,5 @@ Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged c
 - [ ] 9.5 Separate production-readiness audit: account recovery, verification, privileged-role MFA, secret rotation, migration and operational monitoring. No live payment rollout or database changes without separate authorized production review.
 
 - [ ] 9.5 Constrained model experiment: benchmark only, same six tests, default native planner unchanged. Previous native comparison failed; constrained 1.5B 3/6, 3B 4/6; both standard CI runs passed. Multilingual glossary and 3B retest pending. Default unchanged.
+
+- [ ] 9.6 Final concierge: validated interpreted-filter review, exact form handoff, opt-in constrained local planner and CI regression. Freeze candidate pending CI and target device verification.

@@ -32,7 +32,7 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
 const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
 const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};
-export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,externalPlaces=null,workflowReceiverKey=null,schedulerKey=null,schedulerRelayKey=null}){
+export function createApp({client,db,frontendOrigin,secureCookies=true,enableTestPayments=false,testWebhookSecret=null,enableTestSettlement=false,enableTestCheckout=false,enableTestOperations=false,enableOwnerOnboarding=false,enableOwnerProperties=false,enablePropertyMedia=false,enablePropertyDiscovery=false,conciergeModel=null,conciergePlanner='native',externalPlaces=null,workflowReceiverKey=null,schedulerKey=null,schedulerRelayKey=null}){
  if(db.databaseName!=='funfarm_v2'||!frontendOrigin)throw Error('Invalid API configuration');
  if(enableTestPayments)assertTestOrderMode();
  if(testWebhookSecret!==null){if(!enableTestPayments)throw Error('Enable isolated test payments before test webhooks');validateTestWebhookSecret(testWebhookSecret);}
@@ -172,7 +172,7 @@ export function createApp({client,db,frontendOrigin,secureCookies=true,enableTes
  }
  // Authenticated read-only tool gateway; no model credentials or write tools.
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
- app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,languages:LANGUAGES}));
+ app.get('/api/concierge/capabilities',protect,(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,planner:conciergeModel?conciergePlanner:null,languages:LANGUAGES}));
  app.post('/api/concierge/tools/:tool',protect,wrap(async(req,res)=>{
   const name=req.params.tool;
   if(!['search_inventory','get_property','check_availability'].includes(name))throw fail(404,'Unknown concierge tool');

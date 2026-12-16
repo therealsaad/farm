@@ -37,3 +37,13 @@ test('NDJSON parser rejects oversized and invalid streams',async()=>{
  await assert.rejects(collect(readNdjson(stream(['{"a":1}\n']),{maxBytes:2})));
  await assert.rejects(collect(readNdjson(stream(['not JSON']))));
 });
+
+test('validated search filters are visible for review before cards; invalid plans never expose filters',async()=>{
+ const valid={name:'search_inventory',arguments:{city:'Pune',guests:7,maxPricePaise:75025,amenities:['wifi']}};
+ const tools={search_inventory:async()=>({properties:[],complete:true,availabilityChecked:false})};
+ const out=await collect(runConciergeChat({provider:{chooseTool:async()=>valid},tools,messages:[]}));
+ assert.deepEqual(out.find(e=>e.type==='filters').filters,valid.arguments);
+ assert.ok(out.findIndex(e=>e.type==='filters')<out.findIndex(e=>e.type==='cards'));
+ const invalid=await collect(runConciergeChat({provider:{chooseTool:async()=>({name:'search_inventory',arguments:{city:'Pune',guests:'7'}})},tools,messages:[]}));
+ assert.ok(!invalid.some(e=>e.type==='filters'||e.type==='cards'));
+});

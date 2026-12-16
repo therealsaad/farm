@@ -1,3 +1,5 @@
+import {filterReview} from '../../lib/concierge-filter-review.mjs';
+import {validateSearch} from './concierge-contract.mjs';
 import {AMENITIES,PROPERTY_TYPES} from '../../lib/property-fields.mjs';
 import {LANGUAGES,detectLanguage,tr} from '../../lib/concierge-language.mjs';
 const bad=message=>Object.assign(Error(message),{status:400});
@@ -32,7 +34,13 @@ export async function* runConciergeChat({provider,tools,messages,signal,availabi
  if(!names.has(call.name)||!call.arguments||typeof call.arguments!=='object'||Array.isArray(call.arguments))throw bad('The model returned an unsupported search plan');
  yield {type:'status',language:locale,text:t('checking')};
  let result;
- try{result=await tools[call.name](call.arguments)}catch(e){
+ try{
+  if(call.name==='search_inventory'){
+   validateSearch(call.arguments);
+   const filters=filterReview(call.arguments);if(filters)yield {type:'filters',language:locale,filters};
+  }
+  result=await tools[call.name](call.arguments)
+ }catch(e){
   if(![400,404,409].includes(e.status))throw e;
   yield {type:'text',language:locale,text:e.status===404?t('missing'):e.status===409?t('disabled'):t('unclear')};yield {type:'done',language:locale};return;
  }

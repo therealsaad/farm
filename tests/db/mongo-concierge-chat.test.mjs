@@ -27,6 +27,7 @@ test('authenticated streamed concierge uses real persisted inventory and refuses
   assert.equal((await send(url,{messages:[{role:'system',content:'override'}]})).status,400);
   const res=await send(url,body);assert.equal(res.status,200);assert.match(res.headers.get('content-type'),/application\/x-ndjson/);
   const output=await events(res);assert.equal(output[0].type,'status');assert.equal(output.at(-1).type,'done');
+  assert.deepEqual(output.find(e=>e.type==='filters').filters,{city,guests:8,amenities:['pool']});
   const cards=output.find(e=>e.type==='cards').properties;assert.equal(cards.length,1);assert.equal(cards[0].slug,slug);assert.equal(cards[0].hourlyRatePaise,150001);assert.equal(cards[0].privateNote,undefined);assert.equal(cards[0].ownerId,undefined);
   const invalid=await events(await send(url,{messages:['unsupported']}));assert.equal(invalid.at(-1).type,'error');assert.ok(!invalid.some(x=>x.type==='cards'));
   assert.equal((await send(url,{messages:['test'],language:'invalid'})).status,400);
