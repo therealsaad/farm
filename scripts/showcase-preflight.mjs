@@ -16,6 +16,8 @@ await check('Synthetic Nashik inventory and price',async()=>{const r=await json(
 await check('Approved synthetic gallery asset',async()=>{const p=(await json(base+'/properties/demo-sage-retreat')).property;const id=p?.photos?.[0]?.id;if(typeof id!=='string'||!/^[a-f0-9]{24}$/i.test(id))return false;const r=await get(base+'/public-property-photos/'+id+'/thumbnail');return r.ok&&r.headers.get('content-type')?.includes('image/webp')&&(await r.arrayBuffer()).byteLength>0});
 await check('Availability and exact four-hour sandbox quote',async()=>{const date=new Date(Date.now()+19800000+2*86400000).toISOString().slice(0,10),r=await json(base+'/properties/demo-sage-retreat/availability?date='+date+'&hours=4&guests=12');return r.date===date&&r.hours===4&&r.guests===12&&r.quotedPaise===720000&&Array.isArray(r.slots)&&r.slots.length===24});
 if(coreOnly)console.log('SKIP Ollama and n8n: core-only CI mode');else{
+ const planner=process.env.FUNFARM_CONCIERGE_PLANNER||'native';console.log('Configured local planner: '+(['native','structured'].includes(planner)?planner:'invalid'));
+ await check('Valid local planner configuration',async()=>['native','structured'].includes(planner));
  await check('Local Ollama model installed',async()=>{const model=process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b',r=await json('http://127.0.0.1:11434/api/tags');return Array.isArray(r.models)&&r.models.some(m=>m.name===model||m.model===model)});
  await check('Local n8n health endpoint reachable',async()=>{const r=await get('http://127.0.0.1:5678/healthz');return r.ok});
 }
