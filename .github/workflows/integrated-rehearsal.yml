@@ -1,0 +1,126 @@
+name: Integrated competition rehearsal
+on:
+  push:
+    branches: [funfarm-v2-integrated-rehearsal]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integrated-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integrated-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FUNFARM_API_ORIGIN: http://127.0.0.1:5000
+      NEXT_TELEMETRY_DISABLED: '1'
+      OLLAMA_IMAGE: ollama/ollama:0.40.22
+      N8N_TEST_IMAGE: docker.n8n.io/n8nio/n8n:2.50.11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: python -m pip install playwright==1.66.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name funfarm-ci-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec funfarm-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Generate fresh isolated fixtures
+        run: |
+          pnpm showcase:config
+          pnpm showcase:seed
+          node --env-file=.showcase/local.env scripts/prepare-n8n-ci.mjs --fresh-ci
+      - run: pnpm build
+      - name: Run actual Qwen, browser checkout and scheduled n8n rehearsal
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$N8N_TEST_IMAGE"
+          volume="funfarm-n8n-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          container="funfarm-n8n-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker volume create "$volume" >/dev/null
+          api=""
+          web=""
+          ollama="funfarm-rehearsal-ollama-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          model_volume="funfarm-rehearsal-model-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            if [ -n "$api" ]; then kill "$api" 2>/dev/null || true; fi
+            if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; fi
+            docker rm -f "$ollama" >/dev/null 2>&1 || true
+            docker volume rm "$model_volume" >/dev/null 2>&1 || true
+            docker rm -f "$container" >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+            rm -rf .showcase/n8n-ci
+          }
+          trap cleanup EXIT
+          common=(-v "$volume:/home/node/.n8n" -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_VERSION_NOTIFICATIONS_ENABLED=false -e N8N_TEMPLATES_ENABLED=false -e N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true -e N8N_RUNNERS_ENABLED=true -e N8N_LISTEN_ADDRESS=127.0.0.1 -e N8N_PORT=5678 -e N8N_HOST=127.0.0.1 -e N8N_SSRF_PROTECTION_ENABLED=true -e N8N_SSRF_ALLOWED_IP_RANGES=127.0.0.1/32 -e N8N_CONCURRENCY_PRODUCTION_LIMIT=5 -e GENERIC_TIMEZONE=Asia/Kolkata)
+          # Import only into this new ephemeral volume. No user n8n data or credentials.
+          for kind in credentials router scheduler; do
+            command=import:workflow
+            if [ "$kind" = credentials ]; then command=import:credentials; fi
+            if ! docker run --rm -i --network none "${common[@]}" --entrypoint sh "$N8N_TEST_IMAGE" -c 'umask 077; cat >/tmp/ff-import.json; n8n "$1" --input=/tmp/ff-import.json' sh "$command" < ".showcase/n8n-ci/$kind.json" > /tmp/ff-n8n-import.log 2>&1; then
+              echo "n8n import failed at $kind (private log not printed)"
+              exit 1
+            fi
+            echo "PASS n8n import $kind"
+          done
+          rm -rf .showcase/n8n-ci
+          for id in ffciRouter000001 ffciSchedule0001; do
+            if ! docker run --rm --network none "${common[@]}" "$N8N_TEST_IMAGE" publish:workflow --id="$id" > /tmp/ff-n8n-publish.log 2>&1; then
+              echo "n8n publish failed for $id (private log not printed)"
+              exit 1
+            fi
+          done
+          docker pull "$OLLAMA_IMAGE"
+          docker volume create "$model_volume" >/dev/null
+          docker run -d --name "$ollama" -p 127.0.0.1:11434:11434 -v "$model_volume:/root/.ollama" -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=1 "$OLLAMA_IMAGE" >/dev/null
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          docker exec "$ollama" ollama pull qwen2.5:3b
+          docker exec "$ollama" ollama list
+          pnpm showcase:qwen
+          pnpm showcase:backend >/tmp/ff-n8n-api.log 2>&1 &
+          api=$!
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5000/api/health >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5000/api/health >/dev/null
+          docker run -d --name "$container" --network host "${common[@]}" "$N8N_TEST_IMAGE" >/dev/null
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5678/healthz/readiness >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5678/healthz/readiness >/dev/null
+          pnpm start --hostname 127.0.0.1 >/tmp/ff-rehearsal-web.log 2>&1 &
+          web=$!
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/funfarm/health >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/api/funfarm/health >/dev/null
+          pnpm showcase:preflight
+          python tests/e2e/integrated_rehearsal.py --fresh-ci
