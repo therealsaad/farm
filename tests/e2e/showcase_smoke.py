@@ -73,6 +73,88 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading", name="Your reservations")).to_be_visible()
     page.goto(base + "/ai-assistant?lang=mr")
     expect(page.locator("main")).to_be_visible()
+    # Real UI / database fallback at portrait recording dimensions.
+    portrait = context(540, 960)
+    shot = new_page(portrait)
+    login(shot, "guest", "user")
+    shot.goto(base + "/ai-assistant?lang=en")
+    expect(shot.get_by_role("heading", name="Find your next getaway")).to_be_visible()
+    shot.get_by_label("Exact city").fill("Nashik")
+    shot.get_by_label("Guests", exact=True).fill("12")
+    shot.get_by_label("Hourly budget (₹)").fill("2000")
+    shot.get_by_label("Property type").select_option("farmhouse")
+    shot.get_by_role("checkbox", name="Pool", exact=True).check()
+    shot.get_by_role("button", name="Find matching properties").click()
+    expect(shot.get_by_role("heading", name="Demo Sage Retreat")).to_be_visible()
+    expect(shot.get_by_text("Synthetic sandbox listing", exact=True)).to_be_visible()
+    shot.get_by_label("Hourly budget (₹)").fill("1000")
+    shot.get_by_role("button", name="Find matching properties").click()
+    expect(shot.get_by_text("No matches on this page.", exact=False)).to_be_visible()
+    expect(shot.get_by_role("heading", name="Demo Sage Retreat")).not_to_be_visible()
+    # Real component lifecycle with an explicitly simulated browser speech adapter.
+    # No real mic, local language pack or speech accuracy claim.
+    shot.add_init_script("""() => {
+        window.__testVoice = { sample: '', starts: 0, local: true };
+        class TestRecognition {
+            constructor() { this.processLocally = false; }
+            start() {
+                window.__testVoice.starts++;
+                window.__testVoice.local = this.processLocally;
+                this.onstart?.();
+                const result = Object.assign([{transcript: window.__testVoice.sample}], {isFinal:true});
+                this.onresult?.({results:[result]});
+            }
+            stop() { this.onend?.(); }
+            abort() {}
+        }
+        Object.defineProperty(window, 'SpeechRecognition', {value:TestRecognition, configurable:true});
+    }""")
+    shot.goto(base + "/ai-assistant?lang=en")
+    shot.get_by_text("Voice diagnostics · local session", exact=True).click()
+    shot.get_by_role("checkbox", name="Practice-only transcript check (no chat submission)").check()
+    shot.get_by_role("checkbox", name="Send final transcript automatically").check()
+    chat_posts = []
+    shot.on("request", lambda req: chat_posts.append(req.url) if req.method == "POST" and "/concierge/chat" in req.url else None)
+    phrases = {
+        "en": "Find a farmhouse in Nashik for twelve guests with a pool.",
+        "hi": "नाशिक में बारह लोगों के लिए पूल वाला फार्महाउस चाहिए।",
+        "mr": "नाशिकमध्ये बारा पाहुण्यांसाठी पूल असलेले फार्महाऊस पाहिजे.",
+        "hinglish": "Nashik mein baarah logon ke liye pool wala farmhouse chahiye.",
+    }
+    voice = shot.get_by_role("region", name="Voice concierge", exact=True)
+    for language, phrase in phrases.items():
+        shot.get_by_label("Speech input language").select_option(language)
+        expect(shot.get_by_text(phrase, exact=True)).to_be_visible()
+        shot.evaluate("(phrase) => window.__testVoice.sample = phrase", phrase)
+        voice.get_by_role("button", name="Start microphone", exact=True).first.click()
+        expect(shot.locator(".ff-fern")).to_have_attribute("data-state", "listening")
+        voice.get_by_role("button", name="Finish recording", exact=True).first.click()
+        expect(shot.get_by_text("Word error rate: 0%", exact=False)).to_be_visible()
+        expect(shot.locator(".ff-fern")).to_have_attribute("data-state", "idle")
+    assert shot.evaluate("window.__testVoice.starts") == 4
+    assert shot.evaluate("window.__testVoice.local") is True
+    assert not chat_posts, "Practice-only mode must not send a chat request"
+    print("Portrait structured search and four simulated speech lifecycle checks passed")
+    shot.goto(base + "/")
+    launch = shot.get_by_role("button", name="Launch 3D model")
+    launch.click()
+    model = shot.get_by_role("img", name="Rotatable conceptual three-dimensional retreat with house, pool and trees")
+    expect(model).to_be_visible()
+    polygons = model.locator("polygon")
+    original = polygons.evaluate_all("(nodes) => nodes.map(n => n.getAttribute('points'))")
+    assert len(original) > 10
+    rotation = shot.get_by_role("slider", name="Rotation", exact=False)
+    rotation.focus()
+    rotation.press("End")
+    expect(rotation).to_have_value("180")
+    assert polygons.evaluate_all("(nodes) => nodes.map(n => n.getAttribute('points'))") != original
+    shot.get_by_role("button", name="Reset view").click()
+    expect(rotation).to_have_value("35")
+    assert polygons.evaluate_all("(nodes) => nodes.map(n => n.getAttribute('points'))") == original
+    shot.get_by_role("button", name="Close model").click()
+    expect(model).not_to_be_visible()
+    print("Portrait interactive 3D geometry and reset passed")
+    portrait.close()
     guest.close()
     for role, dashboard, heading in [("owner","admin","Make every stay count."),("admin","superadmin","The whole ecosystem.")]:
         ctx = context()
