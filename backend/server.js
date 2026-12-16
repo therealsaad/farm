@@ -33,7 +33,7 @@ try{
  if(enablePropertyDiscovery&&!enablePropertyMedia)throw Error('Enable isolated property media first');
  const enableConcierge=process.env.FUNFARM_ENABLE_CONCIERGE_LLM==='true';
  let conciergeModel=null;
- if(enableConcierge){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();const {createOllamaProvider}=await import('./providers/ai/ollama.mjs');conciergeModel=createOllamaProvider({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'});}
+ if(enableConcierge){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();const planner=process.env.FUNFARM_CONCIERGE_PLANNER||'native';if(!['native','structured'].includes(planner))throw Error('Unsupported local planner');const model=process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b';if(planner==='structured'){const {createStructuredSearchProvider}=await import('./providers/ai/structured-search.mjs');conciergeModel=createStructuredSearchProvider({model});}else{const {createOllamaProvider}=await import('./providers/ai/ollama.mjs');conciergeModel=createOllamaProvider({model});}}
  let externalPlaces=null;
  if(process.env.FUNFARM_ENABLE_EXTERNAL_DISCOVERY==='true'){const {createGooglePlaces}=await import('./providers/google-places.mjs');externalPlaces=createGooglePlaces({key:process.env.FUNFARM_GOOGLE_PLACES_KEY});}
  const workflowReceiverKey=process.env.FUNFARM_ENABLE_TEST_WORKFLOWS==='true'?(process.env.FUNFARM_N8N_RECEIVER_KEY||''):null;
@@ -42,7 +42,7 @@ try{
  const schedulerRelayKey=schedulerKey!==null?process.env.FUNFARM_N8N_RELAY_KEY:null;
  if(schedulerKey!==null&&process.env.FUNFARM_ENABLE_N8N_RELAY!=='true')throw Error('Enable local relay before scheduler');
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey});
  const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

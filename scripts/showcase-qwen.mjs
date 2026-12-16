@@ -12,9 +12,10 @@ const {client,db}=await connectMongo();
 try{
  const fixture=await db.collection('properties').findOne({slug:'demo-sage-retreat',showcaseFixture:true,publicationMode:'test',status:'published',maxGuests:16,hourlyRatePaise:180000},{projection:{_id:1}});
  if(!fixture)throw Error('Expected local showcase fixture missing');
- const mode=process.argv.slice(2).join(' ');if(mode!==''&&mode!=='--structured-experiment')throw Error('Unsupported evaluation mode');
+ const arg=process.argv.slice(2).join(' ');if(!['','--structured-experiment'].includes(arg))throw Error('Unsupported evaluation mode');
+ const configured=process.env.FUNFARM_CONCIERGE_PLANNER||'native';if(!['native','structured'].includes(configured))throw Error('Unsupported local planner');const mode=arg==='--structured-experiment'||configured==='structured';
  const tools=createConciergeTools(db,{availabilityEnabled:true}),model=(mode?createStructuredSearchProvider:createOllamaProvider)({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'});
- console.log('Planner: '+(mode?'experimental constrained inventory extraction':'native tool calling'));
+ console.log('Planner: '+(mode?'constrained inventory extraction':'native tool calling'));
  let failures=0;const durations=[];
  for(const [i,spec] of CASES.entries()){
   const started=performance.now(),calls=[],events=[];let timing={};

@@ -1,7 +1,7 @@
 name: Constrained Qwen model evaluation
 on:
   push:
-    branches: [funfarm-v2-structured-planner]
+    branches: [funfarm-v2-structured-planner, funfarm-v2-competition-freeze]
   workflow_dispatch:
 permissions:
   contents: read
