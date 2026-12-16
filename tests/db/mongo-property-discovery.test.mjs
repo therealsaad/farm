@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import mongoose from 'mongoose';
+import sharp from 'sharp';
+import {connectMongo} from '../../backend/db/mongo-foundation.mjs';
+import {createApp} from '../../backend/app.mjs';
+import {LOCAL_TEST_URI} from '../../backend/services/test-payment-orders.mjs';
+const O=mongoose.mongo.ObjectId;
+test('publication and discovery: owner submission, moderation, stale review, public media, filters and real availability',async()=>{
+ assert.equal(process.env.MONGODB_URI,LOCAL_TEST_URI);process.env.NODE_ENV='test';
+ const {client,db}=await connectMongo(),ids=Array.from({length:4},()=>new O()),cookies=[],servers=[],pid=new O();
+ const origin='http://localhost:3000',config={client,db,frontendOrigin:origin,secureCookies:false,enableOwnerOnboarding:true,enableOwnerProperties:true,enablePropertyMedia:true};
+ const properties=db.collection('properties'),users=db.collection('users'),media=db.collection('property_media'),publications=db.collection('property_publications'),events=db.collection('property_publication_events'),reservations=db.collection('reservations');
+ const ownerPath='/property-publication/owner/'+pid,reviewPath='/property-publication/reviews/'+pid,uploadPath='/property-media/properties/'+pid;
+ async function startServer(enabled){const server=createApp({...config,enablePropertyDiscovery:enabled}).listen(0,'127.0.0.1');servers.push(server);await new Promise(r=>server.once('listening',r));return 'http://127.0.0.1:'+server.address().port+'/api';}
+ async function call(url,path,method='GET',body,cookie,mime='application/json',requestOrigin=origin){const res=await fetch(url+path,{method,headers:{origin:requestOrigin,'content-type':mime,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:mime==='application/json'?JSON.stringify(body):body})});return {status:res.status,body:res.headers.get('content-type')?.includes('image/webp')?Buffer.from(await res.arrayBuffer()):await res.json()};}
+ const slug='discovery-'+randomUUID(),name='Discovery '+randomUUID(),city='Synthetic '+randomUUID();
+ const detail='/properties/'+slug,form={name,city,description:'Synthetic listing',propertyType:'villa',maxGuests:10,hourlyRatePaise:150001,amenities:['pool','parking']};
+ try{
+  for(let i=0;i<ids.length;i++){const userId=ids[i],token=randomBytes(32).toString('hex');cookies.push('ff_session='+token);await users.insertOne({_id:userId,email:randomUUID()+'@example.invalid',name:'Synthetic account',password:'unused-fixture',role:['admin','admin','superadmin','user'][i]});await db.collection('sessions').insertOne({tokenHash:createHash('sha256').update(token).digest('hex'),userId,createdAt:new Date(),expiresAt:new Date(Date.now()+3600000)});if(i<2)await db.collection('owner_verifications').insertOne({ownerId:userId,status:'approved',revision:1});}
+  await properties.insertOne({_id:pid,ownerId:ids[0],slug,...form,status:'draft',editRevision:1,reservationVersion:0});
+  const [owner,other,admin,guest]=cookies,url=await startServer(true),off=await startServer(false);
+  assert.equal((await call(url,detail)).status,404);
+  assert.equal((await call(off,ownerPath,'POST',{editRevision:1},owner)).status,404);
+  assert.equal((await call(url,ownerPath,'POST',{editRevision:1},other)).status,404);
+  assert.equal((await call(url,ownerPath,'POST',{editRevision:1},guest)).status,403);
+  assert.equal((await call(url,ownerPath,'POST',{editRevision:1},owner)).status,409);
+  const a=await sharp({create:{width:100,height:100,channels:3,background:'#408050'}}).png().toBuffer(),b=await sharp({create:{width:100,height:100,channels:3,background:'#806040'}}).png().toBuffer();
+  const m=(await call(url,uploadPath,'POST',a,owner,'image/png')).body.media,m2=(await call(url,uploadPath,'POST',b,owner,'image/png')).body.media;
+  const publicImage=id=>'/public-property-photos/'+id+'/thumbnail';
+  assert.equal((await call(url,publicImage(m.id))).status,404);
+  assert.equal((await call(url,'/property-media/reviews/'+m.id,'POST',{revision:1,decision:'approved',rightsConfirmed:true},admin)).status,200);
+  assert.equal((await call(url,ownerPath,'POST',{editRevision:1},owner)).status,409);
+  assert.equal((await call(url,'/property-media/reviews/'+m2.id,'POST',{revision:1,decision:'rejected',reason:'quality'},admin)).status,200);
+  const submitted=await call(url,ownerPath,'POST',{editRevision:1},owner);assert.equal(submitted.status,200);assert.equal(submitted.body.property.publicationStatus,'pending');
+  assert.equal((await call(url,reviewPath,'POST',{revision:1,decision:'published',confirmed:true},owner)).status,403);
+  assert.equal((await call(url,reviewPath,'POST',{revision:1,decision:'published',confirmed:false},admin)).status,400);
+  assert.equal((await call(url,'/property-publication/reviews','GET',undefined,guest)).status,403);
+  const queue=(await call(url,'/property-publication/reviews','GET',undefined,admin)).body.properties;assert.ok(queue.some(p=>p.propertyId===String(pid)&&p.photos.includes(m.id)));
+  const edit=await call(url,'/owner-properties/'+pid,'PATCH',{...form,revision:1,maxGuests:12},owner);assert.equal(edit.status,200);
+  assert.equal((await call(url,reviewPath,'POST',{revision:1,decision:'published',confirmed:true},admin)).status,409);
+  const revised=await call(url,ownerPath,'POST',{editRevision:2},owner);assert.equal(revised.body.property.revision,2);
+  assert.equal((await call(url,reviewPath,'POST',{revision:1,decision:'published',confirmed:true},admin)).status,409);
+  const published=await Promise.all([call(url,reviewPath,'POST',{revision:2,decision:'published',confirmed:true},admin),call(url,reviewPath,'POST',{revision:2,decision:'published',confirmed:true},admin)]);
+  assert.ok(published.every(r=>r.status===200));assert.equal(await events.countDocuments({propertyId:pid,action:'published'}),1);
+  assert.equal((await properties.findOne({_id:pid})).publicationMode,'test');
+  const p=(await call(url,detail)).body.property;assert.equal(p.photos.length,1);assert.equal(p.photos[0].id,m.id);assert.equal(p.ownerId,undefined);
+  assert.equal((await call(url,publicImage(m.id))).status,200);assert.equal((await call(url,publicImage(m2.id))).status,404);
+  assert.equal((await call(off,detail)).status,404);assert.equal((await call(off,publicImage(m.id))).status,404);
+  const qs=new URLSearchParams({q:name,city,guests:'12',maxPricePaise:'150001',type:'villa',amenities:'pool,parking'});
+  assert.equal((await call(url,'/properties?'+qs)).body.properties.length,1);
+  qs.set('guests','13');assert.equal((await call(url,'/properties?'+qs)).body.properties.length,0);
+  assert.equal((await call(url,'/properties?guests=abc')).status,400);assert.equal((await call(url,'/properties?amenities=unknown')).status,400);
+  assert.equal((await call(url,'/properties?q='+encodeURIComponent('.*'+name))).body.properties.length,0);
+  assert.equal((await call(off,'/properties?city='+encodeURIComponent(city))).body.properties.length,0);
+  const day=new Date(Date.now()+3*86400000+19800000).toISOString().slice(0,10),start=new Date(day+'T10:00:00+05:30'),end=new Date(+start+14400000);
+  const query='?date='+day+'&hours=4&guests=2',calendar=detail+'/availability'+query;
+  const initial=(await call(url,calendar)).body;assert.equal(initial.slots.length,24);assert.equal(initial.quotedPaise,600004);assert.equal(initial.slots.find(s=>s.time==='10:00').available,true);
+  const hold={propertyId:String(pid),startsAt:start.toISOString(),endsAt:end.toISOString(),guests:2,requestId:randomUUID()};
+  assert.equal((await call(off,'/reservations/hold','POST',hold,guest)).status,404);
+  const booked=await call(url,'/reservations/hold','POST',hold,guest);assert.equal(booked.status,201);
+  const blocked=(await call(url,calendar)).body;assert.equal(blocked.slots.find(s=>s.time==='10:00').available,false);assert.equal(blocked.slots.find(s=>s.time==='14:00').available,true);assert.equal(blocked.slots.find(s=>s.time==='06:00').available,true);assert.equal(blocked.slots[0].guestId,undefined);
+  assert.equal((await call(url,'/reservations/hold','POST',{...hold,requestId:randomUUID()},guest)).status,409);
+  await reservations.updateOne({_id:new O(booked.body.reservation._id)},{$set:{holdExpiresAt:new Date(Date.now()-1000)}});
+  assert.equal((await call(url,calendar)).body.slots.find(s=>s.time==='10:00').available,true);
+  assert.equal((await call(url,detail+'/availability?date=2026-02-31&hours=4&guests=2')).status,400);
+  assert.equal((await call(url,detail+'/availability?date='+day+'&hours=4&guests=13')).body.slots.every(s=>!s.available),true);
+  assert.equal((await call(url,reviewPath,'POST',{revision:2,decision:'suspended',reason:'safety'},admin)).status,200);
+  assert.equal((await call(url,detail)).status,404);assert.equal((await call(url,publicImage(m.id))).status,404);assert.equal((await call(url,calendar)).status,404);
+  assert.equal((await call(url,'/reservations/hold','POST',{...hold,requestId:randomUUID()},guest)).status,404);
+  assert.ok(await reservations.findOne({_id:new O(booked.body.reservation._id)}));
+  const restarted=await startServer(true);assert.equal((await call(restarted,ownerPath,'GET',undefined,owner)).body.property.publicationStatus,'suspended');
+ }finally{for(const s of servers)await new Promise(r=>s.close(r));await events.deleteMany({propertyId:pid});await publications.deleteMany({propertyId:pid});await db.collection('property_media_events').deleteMany({propertyId:pid});await media.deleteMany({propertyId:pid});await db.collection('property_edit_events').deleteMany({propertyId:pid});await reservations.deleteMany({propertyId:pid});await properties.deleteOne({_id:pid});await db.collection('owner_verifications').deleteMany({ownerId:{$in:ids}});await db.collection('guest_locks').deleteMany({_id:{$in:ids}});await db.collection('sessions').deleteMany({userId:{$in:ids}});await users.deleteMany({_id:{$in:ids}});await client.close();}
+});

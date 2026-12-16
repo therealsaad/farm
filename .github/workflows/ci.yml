@@ -2,13 +2,21 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic, funfarm-v2-immersive-home, funfarm-v2-premium-booking, funfarm-v2-dashboards, funfarm-v2-motion, funfarm-v2-scroll-story, funfarm-v2-fern-3d, funfarm-v2-workflows, funfarm-v2-scheduled-workflows, funfarm-v2-showcase-readiness, funfarm-v2-final-showcase, funfarm-v2-runtime-evidence, funfarm-v2-real-n8n, funfarm-v2-voice-diagnostics, funfarm-v2-competition-polish, funfarm-v2-structured-planner, funfarm-v2-competition-freeze, funfarm-v2-integrated-rehearsal, funfarm-v2-recording-pack]
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  payment-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/unit/payment-state.test.mjs tests/unit/payment-provider.test.mjs tests/unit/payment-webhook.test.mjs tests/unit/test-cancellation-policy.test.mjs tests/unit/property-fields.test.mjs tests/unit/concierge-contract.test.mjs tests/unit/concierge-chat.test.mjs tests/unit/concierge-language.test.mjs tests/unit/concierge-voice.test.mjs tests/unit/google-places.test.mjs tests/unit/home-discovery.test.mjs tests/unit/stay-presentation.test.mjs tests/unit/motion-primitives.test.mjs tests/unit/scroll-story.test.mjs tests/unit/fern-retreat.test.mjs tests/unit/showcase-model-evaluation.test.mjs tests/unit/voice-diagnostics.test.mjs tests/unit/structured-search.test.mjs tests/unit/catalog-language.test.mjs tests/unit/concierge-filter-review.test.mjs
   web:
     runs-on: ubuntu-latest
     steps:
@@ -21,6 +29,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm test:payment-webhook-http
       - run: pnpm exec tsc --noEmit
       - run: pnpm build
   database:
@@ -54,4 +63,139 @@ jobs:
         run: |
           pnpm db:init
           pnpm db:init
-          node --test tests/db/mongo-reservations.test.mjs
+          node --test --test-concurrency=1 tests/db/mongo-reservations.test.mjs tests/db/mongo-api.test.mjs tests/db/mongo-test-payment-orders.test.mjs tests/db/mongo-test-payment-settlement.test.mjs tests/db/mongo-test-checkout.test.mjs tests/db/mongo-test-payment-operations.test.mjs tests/db/mongo-owner-onboarding.test.mjs tests/db/mongo-owner-properties.test.mjs tests/db/mongo-property-media.test.mjs tests/db/mongo-property-discovery.test.mjs tests/db/mongo-concierge.test.mjs tests/db/mongo-concierge-chat.test.mjs tests/db/mongo-n8n-relay.test.mjs tests/db/mongo-dashboard-analytics.test.mjs tests/db/mongo-workflow-delivery.test.mjs tests/db/mongo-workflow-scheduler.test.mjs
+  browser-showcase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FUNFARM_API_ORIGIN: http://127.0.0.1:5000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: python -m unittest discover -s tests/unit -p 'test_showcase_video.py'
+      - run: python -m pip install playwright==1.66.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name funfarm-ci-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec funfarm-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Seed fresh local showcase
+        run: |
+          pnpm showcase:config
+          pnpm showcase:seed
+      - run: pnpm build
+      - name: Browser showcase smoke
+        run: |
+          pnpm showcase:backend > /tmp/funfarm-api.log 2>&1 &
+          api=$!
+          pnpm start --hostname 127.0.0.1 > /tmp/funfarm-web.log 2>&1 &
+          web=$!
+          trap 'kill "$api" "$web" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/funfarm/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/api/funfarm/health >/dev/null
+          pnpm showcase:preflight --core-only
+          python tests/e2e/showcase_smoke.py --isolated-demo
+  n8n-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      N8N_TEST_IMAGE: docker.n8n.io/n8nio/n8n:2.50.11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name funfarm-ci-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec funfarm-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 45); do
+            if docker exec funfarm-ci-mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Generate fresh isolated fixtures
+        run: |
+          pnpm showcase:config
+          pnpm showcase:seed
+          node --env-file=.showcase/local.env scripts/prepare-n8n-ci.mjs --fresh-ci
+      - name: Import and publish real n8n workflows; verify scheduled delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$N8N_TEST_IMAGE"
+          volume="funfarm-n8n-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          container="funfarm-n8n-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker volume create "$volume" >/dev/null
+          api=""
+          cleanup() {
+            if [ -n "$api" ]; then kill "$api" 2>/dev/null || true; fi
+            docker rm -f "$container" >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+            rm -rf .showcase/n8n-ci
+          }
+          trap cleanup EXIT
+          common=(-v "$volume:/home/node/.n8n" -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_VERSION_NOTIFICATIONS_ENABLED=false -e N8N_TEMPLATES_ENABLED=false -e N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true -e N8N_RUNNERS_ENABLED=true -e N8N_LISTEN_ADDRESS=127.0.0.1 -e N8N_PORT=5678 -e N8N_HOST=127.0.0.1 -e N8N_SSRF_PROTECTION_ENABLED=true -e N8N_SSRF_ALLOWED_IP_RANGES=127.0.0.1/32 -e N8N_CONCURRENCY_PRODUCTION_LIMIT=5 -e GENERIC_TIMEZONE=Asia/Kolkata)
+          # Import only into this new ephemeral volume. No user n8n data or credentials.
+          for kind in credentials router scheduler; do
+            command=import:workflow
+            if [ "$kind" = credentials ]; then command=import:credentials; fi
+            if ! docker run --rm -i --network none "${common[@]}" --entrypoint sh "$N8N_TEST_IMAGE" -c 'umask 077; cat >/tmp/ff-import.json; n8n "$1" --input=/tmp/ff-import.json' sh "$command" < ".showcase/n8n-ci/$kind.json" > /tmp/ff-n8n-import.log 2>&1; then
+              echo "n8n import failed at $kind (private log not printed)"
+              exit 1
+            fi
+            echo "PASS n8n import $kind"
+          done
+          rm -rf .showcase/n8n-ci
+          for id in ffciRouter000001 ffciSchedule0001; do
+            if ! docker run --rm --network none "${common[@]}" "$N8N_TEST_IMAGE" publish:workflow --id="$id" > /tmp/ff-n8n-publish.log 2>&1; then
+              echo "n8n publish failed for $id (private log not printed)"
+              exit 1
+            fi
+          done
+          FUNFARM_ENABLE_CONCIERGE_LLM=false pnpm showcase:backend >/tmp/ff-n8n-api.log 2>&1 &
+          api=$!
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5000/api/health >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5000/api/health >/dev/null
+          docker run -d --name "$container" --network host "${common[@]}" "$N8N_TEST_IMAGE" >/dev/null
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5678/healthz/readiness >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5678/healthz/readiness >/dev/null
+          node --env-file=.showcase/local.env scripts/verify-n8n-runtime.mjs --fresh-ci

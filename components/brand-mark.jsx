@@ -1,0 +1,4 @@
+import Link from 'next/link';
+export default function BrandMark({light=false}){
+ return <Link href="/" aria-label="FunFarm home" className={'inline-flex shrink-0 items-center gap-2.5 '+(light?'text-[#f7f4eb]':'text-foreground')}><svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0"><rect width="40" height="40" rx="12" fill={light?'#b4d6b5':'var(--primary)'}/><g stroke={light?'#102d24':'var(--primary-foreground)'} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M9 26 20 12l11 14M13 26v-5m14 5v-5M9 30h22"/><path d="M20 12V7m0 8c0-5 5-6 8-6-1 4-4 6-8 6Z"/><path d="M20 15c0-4-3-6-7-6 1 4 4 6 7 6Z"/></g></svg><span className="font-serif text-[1.65rem] leading-none tracking-tight">FunFarm<span className="text-[.7em]">.</span></span></Link>
+}

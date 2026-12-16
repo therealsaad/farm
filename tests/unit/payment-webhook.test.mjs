@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {verifyTestWebhook,MAX_WEBHOOK_BYTES} from '../../backend/providers/payments/test-webhook.mjs';
+import {signTestWebhook,testWebhookEvent} from '../helpers/test-webhook-signing.mjs';
+process.env.NODE_ENV='test';
+const secret=randomBytes(32).toString('hex'),now=1800000000000;
+const timestamp=String(now/1000);
+const status=code=>e=>e.status===code;
+function signed(rawBody,t=timestamp){return {rawBody,timestamp:t,signature:signTestWebhook(rawBody,t,secret),secret,now};}
+const bytes=event=>Buffer.from(JSON.stringify(event));
+test('valid provider event authenticated over exact raw body',()=>{const e=testWebhookEvent();assert.deepEqual(verifyTestWebhook(signed(bytes(e))),e);});
+test('whitespace tampering after signature rejected',()=>{const a=signed(bytes(testWebhookEvent()));assert.throws(()=>verifyTestWebhook({...a,rawBody:Buffer.concat([a.rawBody,Buffer.from(' ')])}),status(401));});
+test('amount and event type tampering rejected',()=>{const e=testWebhookEvent(),a=signed(bytes(e));assert.throws(()=>verifyTestWebhook({...a,rawBody:bytes({...e,amountPaise:1,type:'failed'})}),status(401));});
+test('wrong key rejected',()=>{assert.throws(()=>verifyTestWebhook({...signed(bytes(testWebhookEvent())),secret:randomBytes(32).toString('hex')}),status(401));});
+test('missing, malformed, duplicate-style signature headers rejected',()=>{const a=signed(bytes(testWebhookEvent()));for(const signature of [null,'v1=abc','v2='+a.signature.slice(3),a.signature+','+a.signature,'v1='+'g'.repeat(64)])assert.throws(()=>verifyTestWebhook({...a,signature}),status(401));});
+test('timestamp is signed and cannot be changed',()=>{const a=signed(bytes(testWebhookEvent()));assert.throws(()=>verifyTestWebhook({...a,timestamp:String(now/1000+1)}),status(401));});
+test('timestamp freshness boundaries',()=>{const b=bytes(testWebhookEvent());for(const seconds of [-300,30])assert.ok(verifyTestWebhook(signed(b,String(now/1000+seconds))));for(const seconds of [-301,31])assert.throws(()=>verifyTestWebhook(signed(b,String(now/1000+seconds))),status(401));});
+test('missing, noncanonical timestamp rejected',()=>{const a=signed(bytes(testWebhookEvent()));for(const timestamp of [null,'','0'+a.timestamp,a.timestamp+'.0',a.timestamp+', '+a.timestamp])assert.throws(()=>verifyTestWebhook({...a,timestamp}),status(401));});
+test('valid signature on malformed JSON or invalid UTF-8 still rejected',()=>{for(const rawBody of [Buffer.from('{'),Buffer.from([0xc3,0x28])])assert.throws(()=>verifyTestWebhook(signed(rawBody)),status(400));});
+test('signed schema rejects wrong mode/provider, currency, money, IDs and extra fields',()=>{for(const overrides of [{provider:'razorpay'},{currency:'USD'},{amountPaise:1.5},{amountPaise:0},{amountPaise:'100'},{type:'unknown'},{id:'evt_live'},{orderId:'order_live'},{paymentId:'payment_live'},{guestId:'injected'}])assert.throws(()=>verifyTestWebhook(signed(bytes(testWebhookEvent(overrides)))),status(400));});
+test('signed array and missing fields rejected',()=>{for(const payload of [[],{id:'test'}])assert.throws(()=>verifyTestWebhook(signed(bytes(payload))),status(400));});
+test('body size and raw buffer required',()=>{assert.throws(()=>verifyTestWebhook(signed(Buffer.alloc(MAX_WEBHOOK_BYTES+1,65))),status(413));assert.throws(()=>verifyTestWebhook({...signed(bytes(testWebhookEvent())),rawBody:{}}),status(400));});
+test('signed replay can verify again within window; durable deduplication is separate',()=>{const a=signed(bytes(testWebhookEvent()));assert.deepEqual(verifyTestWebhook(a),verifyTestWebhook(a));});
+test('no weak or missing secret, production mode blocked',()=>{const a=signed(bytes(testWebhookEvent()));for(const secret of ['',undefined,'short','g'.repeat(64)])assert.throws(()=>verifyTestWebhook({...a,secret}),/32-byte/);try{process.env.NODE_ENV='production';assert.throws(()=>verifyTestWebhook(a),/NODE_ENV=test/);}finally{process.env.NODE_ENV='test';}});
