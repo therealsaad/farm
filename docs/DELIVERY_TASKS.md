@@ -61,6 +61,8 @@ Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged c
 ## 9. Runtime evidence and release hardening
 - [ ] 9.1 Strict Qwen evaluation: verify actual tool arguments, auto language detection, positive and negative inventory cases. CI passed, merged PR #33; real local model still pending.
 - [ ] 9.2 Real n8n runtime CI: import/publish router and scheduler in fresh pinned container; verify actual scheduled receipt/support delivery, authenticated replay, reminders/reports and role-scoped inboxes. CI passed, merged PR #34; target laptop remains separate.
-- [ ] 9.3 Voice diagnostics, local practice-only transcript comparison, event latency, capability indicators and model timing benchmark; CI pending. Physical microphone and real model performance remain target-laptop gates.
-- [ ] 9.4 Full recording rehearsal and submission video review.
+- [ ] 9.3 Voice diagnostics, local practice-only transcript comparison, event latency, capability indicators and model timing benchmark; CI passed, merged PR #35. Physical microphone and real model performance remain target-laptop gates.
+- [ ] 9.4a Competition polish: 9:16 browser regression, real structured search positive/negative, simulated speech privacy and interactive 3D, offline video metadata gate, judge preparation; CI pending.
+- [ ] 9.4b Target-device preflight, real Qwen and mic, actual local n8n, record and manually review final video, submit by 19 Dec.
+- [ ] 9.4c After submission: share only official selected reel with genuine engagement; no automation or purchased interactions.
 - [ ] 9.5 Separate production-readiness audit: account recovery, verification, privileged-role MFA, secret rotation, migration and operational monitoring. No live payment rollout or database changes without separate authorized production review.

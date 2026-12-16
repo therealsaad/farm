@@ -2,7 +2,7 @@ name: FunFarm CI
 on:
   pull_request:
   push:
-    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic, funfarm-v2-immersive-home, funfarm-v2-premium-booking, funfarm-v2-dashboards, funfarm-v2-motion, funfarm-v2-scroll-story, funfarm-v2-fern-3d, funfarm-v2-workflows, funfarm-v2-scheduled-workflows, funfarm-v2-showcase-readiness, funfarm-v2-final-showcase, funfarm-v2-runtime-evidence, funfarm-v2-real-n8n, funfarm-v2-voice-diagnostics]
+    branches: [main, funfarm-v2, funfarm-v2-backend, funfarm-payment-state, funfarm-payment-adapter, funfarm-payment-orders, funfarm-payment-webhook, funfarm-payment-settlement, funfarm-payment-checkout, funfarm-payment-operations, funfarm-owner-onboarding, funfarm-property-crud, funfarm-property-media, funfarm-v2-integration, funfarm-v2-property-integration, funfarm-v2-media, funfarm-v2-discovery, funfarm-v2-concierge-tools, funfarm-v2-concierge-llm, funfarm-v2-concierge-languages, funfarm-v2-showcase-automation, funfarm-v2-voice, funfarm-v2-real-discovery, funfarm-v2-cinematic, funfarm-v2-immersive-home, funfarm-v2-premium-booking, funfarm-v2-dashboards, funfarm-v2-motion, funfarm-v2-scroll-story, funfarm-v2-fern-3d, funfarm-v2-workflows, funfarm-v2-scheduled-workflows, funfarm-v2-showcase-readiness, funfarm-v2-final-showcase, funfarm-v2-runtime-evidence, funfarm-v2-real-n8n, funfarm-v2-voice-diagnostics, funfarm-v2-competition-polish]
 permissions:
   contents: read
 concurrency:
@@ -83,6 +83,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile
+      - run: python -m unittest discover -s tests/unit -p 'test_showcase_video.py'
       - run: python -m pip install playwright==1.66.0
       - run: python -m playwright install --with-deps chromium
       - name: Start isolated MongoDB replica set
@@ -105,7 +106,7 @@ jobs:
       - run: pnpm build
       - name: Browser showcase smoke
         run: |
-          FUNFARM_ENABLE_CONCIERGE_LLM=false pnpm showcase:backend > /tmp/funfarm-api.log 2>&1 &
+          pnpm showcase:backend > /tmp/funfarm-api.log 2>&1 &
           api=$!
           pnpm start --hostname 127.0.0.1 > /tmp/funfarm-web.log 2>&1 &
           web=$!

@@ -33,7 +33,7 @@ export default function ConciergeChat({initialLang='auto'}){
   voice.current?.listen({lang,allowOnline:online,onState:setPhase,onMetric:metric,onTranscript:message=>{if(!sampleMode)setInput(message)},onFinal:message=>{
    if(!active.current)return;if(sampleMode){setScore(compareTranscript(SPEECH_SAMPLES[lang],message));return}setInput(message);
    if(autoSend)void sendMessage(message);
-  },onError:setVoiceError,onMetric:metric});
+  },onError:setVoiceError});
  }
  function reset(){interrupt();history.current=[];setTurns([]);setInput('');setDetected('en');setVoiceError('');setMetrics({});setScore(null)}
  async function send(e){e.preventDefault();await sendMessage(input)}
