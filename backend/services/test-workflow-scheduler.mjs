@@ -1,5 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {assertTestOrderMode} from './test-payment-orders.mjs';
+import {generateBusinessDrafts} from './business-automation/lead-preferences.mjs';
 import {relayOne} from './test-n8n-relay.mjs';
 const day=86400000,offset=19800000,collections=['test_outbox_events','test_workflow_events'];
 const guard=db=>{assertTestOrderMode();if(db.databaseName!=='funfarm_v2')throw Error('Unexpected database')};
@@ -51,7 +52,7 @@ export async function recoverFailed(db,now=new Date()){
  }
  return recovered;
 }
-export async function schedulerTick(db,{secret,fetchImpl=fetch,clock=()=>new Date()}={}){
+export async function schedulerTick(db,{secret,fetchImpl=fetch,clock=()=>new Date(),enableBusinessAutomation=false}={}){
  guard(db);if(typeof secret!=='string'||!/^[a-f0-9]{64}$/i.test(secret))throw Error('Invalid relay credential');
  const col=db.collection('test_scheduler_state'),id='n8n-sandbox',now=clock(),lease=randomUUID();
  try{await col.updateOne({_id:id},{$setOnInsert:{mode:'test',state:'idle',leaseUntil:new Date(0)}},{upsert:true})}catch(e){if(e.code!==11000)throw e}
@@ -61,7 +62,8 @@ export async function schedulerTick(db,{secret,fetchImpl=fetch,clock=()=>new Dat
  try{
   const generated=await generateScheduledOutputs(db,now),recovered=await recoverFailed(db,now);
   const results=await Promise.all(collections.map(collection=>relayOne(db,{collection,secret,fetchImpl,now:clock})));
-  const result={...generated,recovered,delivered:results.filter(r=>r.status==='delivered').length,relayErrors:results.filter(r=>['retry','failed','lease_lost'].includes(r.status)).length};
+  const business=enableBusinessAutomation?await generateBusinessDrafts(db,now):null;
+  const result={...generated,...(business?{business}:{}),recovered,delivered:results.filter(r=>r.status==='delivered').length,relayErrors:results.filter(r=>['retry','failed','lease_lost'].includes(r.status)).length};
   const state=result.relayErrors?'degraded':'completed',finishedAt=clock();
   const update=await col.updateOne(scope,{$set:{state,finishedAt,leaseUntil:new Date(0),result,...(state==='completed'?{lastCompletedAt:finishedAt}:{})},$unset:{leaseToken:''}});
   return {mode:'test',status:update.matchedCount?state:'lease_lost',...result};

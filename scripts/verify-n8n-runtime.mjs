@@ -26,6 +26,15 @@ try{
  assert.ok(guest&&property);
  phase='real sandbox checkout';
  const guestCookie=await login('guest'),ownerCookie=await login('owner'),adminCookie=await login('admin');
+ phase='business consent and role isolation';
+ const initial=(await request('/business/preferences',guestCookie)).data.preferences;
+ assert.equal(initial.revision,0);assert.equal(initial.followUp,false);assert.equal(initial.marketing,false);
+ await request('/business/preferences',ownerCookie,null,403);
+ const patch=async(body,expected=200)=>{const r=await fetch(api+'/business/preferences',{method:'PATCH',redirect:'error',signal:AbortSignal.timeout(10000),headers:{origin,cookie:guestCookie,'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,expected);return r.json()};
+ await patch({revision:0,city:'Nashik',followUp:true,marketing:true,phone:'not-allowed'},400);
+ const consent=(await patch({revision:0,city:'Nashik',followUp:true,marketing:true})).preferences;assert.equal(consent.revision,1);
+ await patch({revision:0,city:'Nashik',followUp:false,marketing:false},409);
+ phase='real sandbox checkout';
  const start=new Date(Date.now()+3*3600000);
  const r=await holdReservation(client,db,guest._id,{propertyId:String(property._id),startsAt:start.toISOString(),endsAt:new Date(+start+4*3600000).toISOString(),guests:12,requestId:randomUUID()},{allowTestPublication:true});
  const {data:{order}}=await request('/test/payments/orders',guestCookie,{reservationId:String(r._id),requestId:randomUUID()},201);
@@ -44,7 +53,8 @@ try{
   const row=await db.collection('test_outbox_events').findOne({eventId});
   const work=await db.collection('test_workflow_events').findOne({eventId:supportId});
   monitor=(await request('/dashboard/automation',adminCookie)).data.monitor;
-  if(row?.status==='delivered'&&work?.status==='delivered'&&monitor.scheduler?.state==='completed'&&await delivery.countDocuments({eventId:{$in:[eventId,supportId,reminderId]}})===3)break;
+  const preferences=await db.collection('test_business_preferences').findOne({_id:guest._id});
+  if(preferences?.followUpDraft&&preferences?.marketingDraft&&row?.status==='delivered'&&work?.status==='delivered'&&monitor.scheduler?.state==='completed'&&await delivery.countDocuments({eventId:{$in:[eventId,supportId,reminderId]}})===3)break;
   await delay(4000);
  }
  assert.equal((await db.collection('test_outbox_events').findOne({eventId})).status,'delivered');
@@ -53,6 +63,12 @@ try{
  assert.equal(await delivery.countDocuments({eventId:reminderId}),1);
  const yesterday=new Date(Date.now()+19800000-86400000).toISOString().slice(0,10);
  assert.equal(await delivery.countDocuments({eventId:'daily-report:'+yesterday}),1);
+ const drafts=(await request('/business/preferences',guestCookie)).data.preferences;
+ assert.equal(drafts.followUpDraft.status,'draft');assert.equal(drafts.marketingDraft.status,'draft');assert.equal(drafts.followUpDraft.source,'rule_based');assert.equal(await db.collection('test_business_preferences').countDocuments({_id:guest._id}),1);
+ const revoked=(await patch({revision:1,city:'Nashik',followUp:false,marketing:false})).preferences;
+ assert.equal(revoked.followUpDraft,null);assert.equal(revoked.marketingDraft,null);
+ const stored=await db.collection('test_business_preferences').findOne({_id:guest._id});assert.equal(stored.followUpDraft,undefined);assert.equal(stored.marketingDraft,undefined);
+ console.log('PASS actual n8n scheduled consent-based lead/campaign drafts, stale revision rejection and opt-out');
  console.log('PASS real scheduled n8n booking/support delivery, reminder and daily report');
  phase='real duplicate webhook replay';
  const body=JSON.stringify(envelope(event));

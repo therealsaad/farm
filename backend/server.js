@@ -41,8 +41,9 @@ try{
  const schedulerKey=process.env.FUNFARM_ENABLE_TEST_SCHEDULER==='true'?(process.env.FUNFARM_N8N_SCHEDULER_KEY||''):null;
  const schedulerRelayKey=schedulerKey!==null?process.env.FUNFARM_N8N_RELAY_KEY:null;
  if(schedulerKey!==null&&process.env.FUNFARM_ENABLE_N8N_RELAY!=='true')throw Error('Enable local relay before scheduler');
+ const enableBusinessAutomation=process.env.FUNFARM_ENABLE_BUSINESS_AUTOMATION==='true';
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey,enableBusinessAutomation});
  const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

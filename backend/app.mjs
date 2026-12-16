@@ -17,6 +17,7 @@ import {createOwnerPropertiesRouter} from './routes/owner-properties.mjs';
 import {createPropertyMediaRouter} from './routes/property-media.mjs';
 import {createPropertyPublicationRouter} from './routes/property-publication.mjs';
 import {createWorkflowsRouter} from './routes/workflows.mjs';
+import {createBusinessAutomationRouter} from './routes/business-automation.mjs';
 import {createDashboardsRouter} from './routes/dashboards.mjs';
 
 export function createApp(options){
@@ -41,6 +42,7 @@ export function createApp(options){
  app.use(createPropertyPublicationRouter(context));
  app.use(createWorkflowsRouter(context));
  app.use(createDashboardsRouter(context));
+ app.use(createBusinessAutomationRouter(context));
  installErrorHandlers(app);
  return app;
 }

@@ -35,6 +35,7 @@ export const collections={
  property_publication_events:{validator:schema(['eventId','propertyId','actorId','revision','action','createdAt'],{eventId:str,propertyId:oid,actorId:oid,revision:int(1),action:state('submitted','published','rejected','suspended'),createdAt:date}),indexes:[[{eventId:1},{unique:true}],[{propertyId:1,createdAt:1},{}]]},
  sessions:{validator:schema(['tokenHash','userId','expiresAt','createdAt'],{tokenHash:str,userId:oid,expiresAt:date,createdAt:date}),indexes:[[{tokenHash:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}],[{userId:1},{}]]},
  auth_rate_limits:{validator:schema(['key','count','expiresAt'],{key:str,count:int(1),expiresAt:date}),indexes:[[{key:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]]},
+ test_business_preferences:{validator:schema(['_id','mode','revision','city','followUp','marketing','updatedAt'],{_id:oid,mode:state('test'),revision:int(1),city:str,followUp:{bsonType:'bool'},marketing:{bsonType:'bool'},updatedAt:date,followUpDraft:{bsonType:'object'},marketingDraft:{bsonType:'object'}}),indexes:[[{mode:1,updatedAt:1,_id:1},{}]]},
  guest_locks:{validator:schema(['_id','version'],{_id:oid,version:int(0)}),indexes:[]}
 };
 export async function connectMongo(uri=process.env.MONGODB_URI){
