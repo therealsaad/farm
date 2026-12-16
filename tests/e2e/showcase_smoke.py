@@ -93,7 +93,7 @@ with sync_playwright() as p:
     expect(shot.get_by_role("heading", name="Demo Sage Retreat")).not_to_be_visible()
     # Real component lifecycle with an explicitly simulated browser speech adapter.
     # No real mic, local language pack or speech accuracy claim.
-    shot.add_init_script("""() => {
+    shot.add_init_script("""(() => {
         window.__testVoice = { sample: '', starts: 0, local: true };
         class TestRecognition {
             constructor() { this.processLocally = false; }
@@ -108,7 +108,7 @@ with sync_playwright() as p:
             abort() {}
         }
         Object.defineProperty(window, 'SpeechRecognition', {value:TestRecognition, configurable:true});
-    }""")
+    })()""")
     shot.goto(base + "/ai-assistant?lang=en")
     shot.get_by_text("Voice diagnostics · local session", exact=True).click()
     shot.get_by_role("checkbox", name="Practice-only transcript check (no chat submission)").check()
@@ -127,7 +127,7 @@ with sync_playwright() as p:
         expect(shot.get_by_text(phrase, exact=True)).to_be_visible()
         shot.evaluate("(phrase) => window.__testVoice.sample = phrase", phrase)
         voice.get_by_role("button", name="Start microphone", exact=True).first.click()
-        expect(shot.locator(".ff-fern")).to_have_attribute("data-state", "listening")
+        expect(voice.locator(".ff-fern")).to_have_attribute("data-state", "listening")
         voice.get_by_role("button", name="Finish recording", exact=True).first.click()
         expect(shot.get_by_text("Word error rate: 0%", exact=False)).to_be_visible()
         expect(shot.locator(".ff-fern")).to_have_attribute("data-state", "idle")
