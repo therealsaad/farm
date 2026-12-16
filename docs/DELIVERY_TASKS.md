@@ -66,3 +66,5 @@ Integration: PR #12 merged verified PRs #2–10 into funfarm-v2; PR #13 merged c
 - [ ] 9.4b Target-device preflight, real Qwen and mic, actual local n8n, record and manually review final video, submit by 19 Dec.
 - [ ] 9.4c After submission: share only official selected reel with genuine engagement; no automation or purchased interactions.
 - [ ] 9.5 Separate production-readiness audit: account recovery, verification, privileged-role MFA, secret rotation, migration and operational monitoring. No live payment rollout or database changes without separate authorized production review.
+
+- [ ] 9.5 Constrained model experiment: benchmark only, same six tests, default native planner unchanged. Previous native comparison failed. Serialize shared database test files and expose structured-search fallback prominently. CI pending.

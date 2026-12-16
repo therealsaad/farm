@@ -26,3 +26,6 @@ AIT requires 2–3 minutes, portrait 9:16, 1080×1920 and MP4 preferred. Screen 
 
 ## Fair-play engagement
 20–27 December: if selected, share the official reel naturally with friends/family; invite genuine feedback. AIT lists proposed points: like 1, genuine comment 3, save 4, share 5. No purchased engagement, bots, fake accounts, spam or automated interactions. Winners announced 28 December under supplied schedule. Actual faculty instructions take priority.
+
+## Model evidence and competition fallback (16 Dec)
+Initial real Qwen2.5 1.5B 0/6; Qwen3 4B 0/6. Refined native prompt 1/6 and 0/6 respectively. PR #37/#38 remain unmerged; the new branch starts from last verified main development commit (PR #36). Experiment with an Ollama JSON schema constrained inventory-only planner and exact server-side rupee conversion, compare Qwen2.5 1.5B and 3B without altering the benchmark. Not activated by default, cannot handle availability, total-budget or booking requests. This is model extraction, not deterministic parsing or a fabricated pass. Existing exact inventory UI remains available with a prominent link. Use real structured search for recording unless actual model accuracy and local responsiveness pass. Database tests serialize shared fixture files; internal transaction races remain tested. No production writes or live payments.

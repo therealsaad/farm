@@ -1,3 +1,4 @@
+import {createStructuredSearchProvider} from '../backend/providers/ai/structured-search.mjs';
 import {createOllamaProvider} from '../backend/providers/ai/ollama.mjs';
 import {runConciergeChat,validateChat} from '../backend/services/concierge-chat.mjs';
 import {createConciergeTools} from '../backend/services/concierge-tools.mjs';
@@ -11,7 +12,9 @@ const {client,db}=await connectMongo();
 try{
  const fixture=await db.collection('properties').findOne({slug:'demo-sage-retreat',showcaseFixture:true,publicationMode:'test',status:'published',maxGuests:16,hourlyRatePaise:180000},{projection:{_id:1}});
  if(!fixture)throw Error('Expected local showcase fixture missing');
- const tools=createConciergeTools(db,{availabilityEnabled:true}),model=createOllamaProvider({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'});
+ const mode=process.argv.slice(2).join(' ');if(mode!==''&&mode!=='--structured-experiment')throw Error('Unsupported evaluation mode');
+ const tools=createConciergeTools(db,{availabilityEnabled:true}),model=(mode?createStructuredSearchProvider:createOllamaProvider)({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'});
+ console.log('Planner: '+(mode?'experimental constrained inventory extraction':'native tool calling'));
  let failures=0;const durations=[];
  for(const [i,spec] of CASES.entries()){
   const started=performance.now(),calls=[],events=[];let timing={};
