@@ -37,3 +37,10 @@ test('NDJSON parser rejects oversized and invalid streams',async()=>{
  await assert.rejects(collect(readNdjson(stream(['{"a":1}\n']),{maxBytes:2})));
  await assert.rejects(collect(readNdjson(stream(['not JSON']))));
 });
+
+test('candidate Qwen3 4B disables optional thinking; baseline request remains unchanged',async()=>{
+ for(const model of ['qwen2.5:1.5b','qwen3:4b']){
+  const p=createOllamaProvider({model,fetchImpl:async(_url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.model,model);assert.equal(body.think,model==='qwen3:4b'?false:undefined);assert.equal(body.options.num_ctx,4096);return new Response(JSON.stringify({done:true})+'\n')}});
+  assert.equal(await p.chooseTool({messages:[],tools:[]}),null);
+ }
+});

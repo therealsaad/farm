@@ -26,3 +26,7 @@ AIT requires 2–3 minutes, portrait 9:16, 1080×1920 and MP4 preferred. Screen 
 
 ## Fair-play engagement
 20–27 December: if selected, share the official reel naturally with friends/family; invite genuine feedback. AIT lists proposed points: like 1, genuine comment 3, save 4, share 5. No purchased engagement, bots, fake accounts, spam or automated interactions. Winners announced 28 December under supplied schedule. Actual faculty instructions take priority.
+
+## Model selection experiment
+PR #36 passed both full CI runs, including portrait 3D/voice lifecycle checks and actual n8n. The next bounded experiment runs two real local Ollama models against the same six-case benchmark: existing qwen2.5:1.5b and qwen3:4b (optional thinking disabled for the candidate only). CPU GitHub runner, isolated fictional MongoDB fixtures, no cloud model/API key. A failed case remains failed. Do not select a model solely by speed, or claim runner latency is laptop latency. Require correct filters, positive/negative results and successful local rehearsal before recording. This experimental workflow is separate from the standard CI workflow; no baseline model change until evaluation evidence supports it.
+References: https://ollama.com/library/qwen2.5:1.5b ; https://ollama.com/library/qwen3:4b ; https://docs.ollama.com/capabilities/thinking ; https://docs.ollama.com/faq .
