@@ -1,187 +1,38 @@
-import User from '../models/User.js';
-import jwt from 'jsonwebtoken';
-
-const generateToken = (user) => {
-  return jwt.sign(
-    { 
-      id: user._id, 
-      email: user.email,
-      role: user.role 
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRE || '24h' }
-  );
-};
-
-export const register = async (req, res) => {
-  try {
-    const { name, email, password, confirmPassword } = req.body;
-
-    // Validation
-    if (!name || !email || !password || !confirmPassword) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Please fill in all fields' 
-      });
-    }
-
-    if (password !== confirmPassword) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Passwords do not match' 
-      });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Password must be at least 6 characters' 
-      });
-    }
-
-    // Check if user exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(409).json({ 
-        success: false, 
-        message: 'Email already registered' 
-      });
-    }
-
-    // Create user
-    const user = await User.create({
-      name,
-      email,
-      password,
-      role: 'user'
-    });
-
-    // Generate token
-    const token = generateToken(user);
-
-    // Update last login
-    user.lastLogin = new Date();
-    await user.save();
-
-    res.status(201).json({
-      success: true,
-      message: 'User registered successfully',
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar
-      }
-    });
-  } catch (error) {
-    console.error('Register error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || 'Registration failed' 
-    });
-  }
-};
-
-export const login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    // Validation
-    if (!email || !password) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Please provide email and password' 
-      });
-    }
-
-    // Check for user
-    const user = await User.findOne({ email }).select('+password');
-    if (!user) {
-      return res.status(401).json({ 
-        success: false, 
-        message: 'Email or password is incorrect' 
-      });
-    }
-
-    // Check password
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ 
-        success: false, 
-        message: 'Email or password is incorrect' 
-      });
-    }
-
-    // Generate token
-    const token = generateToken(user);
-
-    // Update last login
-    user.lastLogin = new Date();
-    await user.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Login successful',
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar
-      }
-    });
-  } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || 'Login failed' 
-    });
-  }
-};
-
-export const verify = async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'User not found' 
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Token verified',
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar
-      }
-    });
-  } catch (error) {
-    console.error('Verify error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || 'Verification failed' 
-    });
-  }
-};
-
-export const logout = async (req, res) => {
-  try {
-    res.status(200).json({
-      success: true,
-      message: 'Logout successful'
-    });
-  } catch (error) {
-    res.status(500).json({ 
-      success: false, 
-      message: 'Logout failed' 
-    });
-  }
-};
+import bcrypt from 'bcryptjs';
+import {hash,fail,safeUser,wrap,cookieName,validEmail,validPassword,tokenHash} from '../utils/http.mjs';
+export function createAuthController({users,sessions,cookieOptions,issue,rate}){
+ const handleRegister=wrap(async(req,res)=>{
+  const {name,email,password,confirmPassword}=req.body||{};
+  if(typeof name!=='string'||name.trim().length<2||name.trim().length>100||!validEmail(email)||!validPassword(password)||password!==confirmPassword)throw fail(400,'Invalid registration details');
+  const normalized=email.trim().toLowerCase();await rate('register:'+normalized,5);await rate('register:global',300);
+  const user={name:name.trim(),email:normalized,password:await bcrypt.hash(password,12),role:'user',createdAt:new Date()};
+  try{user._id=(await users.insertOne(user)).insertedId;}catch(e){if(e.code===11000)throw fail(409,'Account already exists');throw e;}
+  res.status(201).json({success:true,user:await issue(req,res,user)});
+ });
+ const handleLogin=wrap(async(req,res)=>{
+  const {email,password}=req.body||{};
+  if(!validEmail(email)||typeof password!=='string'||Buffer.byteLength(password)>72)throw fail(401,'Invalid credentials');
+  const normalized=email.trim().toLowerCase();await rate('login:'+normalized);await rate('login:global',1000);
+  const user=await users.findOne({email:normalized});
+  // A valid fixed bcrypt hash equalizes the missing-account comparison path.
+  const digest=user?.password||'$2b$12$C6UzMDM.H6dfI/f/IKcEe.8Tbfzk8x8qW8HlaA3UGZ6LPgKg1H8Ey';
+  const matches=await bcrypt.compare(password,digest);
+  if(!user||user.disabled===true||!matches)throw fail(401,'Invalid credentials');
+  res.json({success:true,user:await issue(req,res,user)});
+ });
+ const handleVerify=(req,res)=>res.json({success:true,user:safeUser(req.user)});
+ const handleLogout=wrap(async(req,res)=>{
+  const h=tokenHash(req);if(h)await sessions.deleteOne({tokenHash:h});
+  res.clearCookie(cookieName,cookieOptions);res.json({success:true});
+ });
+ const handleProfile=(req,res)=>res.json({success:true,user:safeUser(req.user)});
+ const handleUpdateProfile=wrap(async(req,res)=>{
+  const fields={};
+  if(typeof req.body?.name==='string'&&req.body.name.trim().length>=2&&req.body.name.trim().length<=100)fields.name=req.body.name.trim();
+  if(typeof req.body?.phone==='string'&&/^[+0-9 ()-]{0,25}$/.test(req.body.phone))fields.phone=req.body.phone;
+  if(!Object.keys(fields).length)throw fail(400,'No valid editable fields');
+  await users.updateOne({_id:req.user._id},{$set:fields});
+  res.json({success:true,user:safeUser({...req.user,...fields})});
+ });
+ return {register:handleRegister,login:handleLogin,verify:handleVerify,logout:handleLogout,profile:handleProfile,updateProfile:handleUpdateProfile};
+}

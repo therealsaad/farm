@@ -1,0 +1,12 @@
+import {createHash} from 'node:crypto';
+export const hash=v=>createHash('sha256').update(v).digest('hex');
+export const fail=(status,message)=>Object.assign(new Error(message),{status});
+export const safeUser=u=>({id:String(u._id),name:u.name,email:u.email,role:u.role,phone:u.phone||'',avatar:u.avatar||null});
+export const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res,next)).catch(next);
+export const cookieName='ff_session';
+export const sessionMs=24*60*60*1000;
+export const effectiveReservation=(r,now)=>({...r,status:r.status==='held'&&r.holdExpiresAt<=now?'expired':r.status});
+export const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+export const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=72;
+export const cookieValue=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+export const tokenHash=req=>{const token=cookieValue(req);return /^[a-f0-9]{64}$/.test(token||'')?hash(token):null;};

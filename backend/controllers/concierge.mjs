@@ -1,0 +1,38 @@
+import {assertTestOrderMode,createTestPaymentOrder,readTestPaymentOrder} from '../services/test-payment-orders.mjs';
+import {searchProperties,propertyDetail,publicPhoto,availability} from '../services/property-discovery.mjs';
+import {createConciergeTools} from '../services/concierge-tools.mjs';
+import {detectLanguage,tr,LANGUAGES} from '../../lib/concierge-language.mjs';
+import {validateChat,runConciergeChat} from '../services/concierge-chat.mjs';
+import {fail,wrap} from '../utils/http.mjs';
+export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,rate}){
+ const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
+ let activeChat=false;
+ const handleCapabilities=(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,planner:conciergeModel?conciergePlanner:null,languages:LANGUAGES});
+ const handleTool=wrap(async(req,res)=>{
+  const name=req.params.tool;
+  if(!['search_inventory','get_property','check_availability'].includes(name))throw fail(404,'Unknown concierge tool');
+  await rate('concierge:'+String(req.user._id),30);
+  res.json({success:true,tool:name,result:await concierge[name](req.body)});
+ });
+ const handleChat=wrap(async(req,res)=>{
+  assertTestOrderMode();
+  const messages=validateChat(req.body),language=detectLanguage(messages,req.body.language??'auto');
+  if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
+  activeChat=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+  const closed=()=>controller.abort();res.once('close',closed);
+  try{
+   await rate('concierge-chat:'+String(req.user._id),8);
+   await rate('concierge-chat-global',40);
+   res.set('Content-Type','application/x-ndjson; charset=utf-8');res.set('X-Accel-Buffering','no');res.flushHeaders();
+   for await(const event of runConciergeChat({provider:conciergeModel,tools:concierge,messages,language,signal:controller.signal,availabilityEnabled:enablePropertyDiscovery})){
+    if(res.destroyed||controller.signal.aborted)break;
+    res.write(JSON.stringify(event)+'\n');
+   }
+  }catch(e){
+   if(!res.headersSent)throw e;
+   if(!res.destroyed)res.write(JSON.stringify({type:'error',language,text:tr(language,'error')})+'\n');
+  }finally{clearTimeout(timer);res.off('close',closed);activeChat=false;if(res.headersSent&&!res.destroyed)res.end();}
+ });
+ return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat};
+}
