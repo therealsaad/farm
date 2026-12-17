@@ -1,7 +1,7 @@
 name: Integrated competition rehearsal
 on:
   push:
-    branches: [funfarm-v2-integrated-rehearsal, refactor/backend-modular-architecture]
+    branches: [funfarm-v2-integrated-rehearsal, refactor/backend-modular-architecture, feat/business-automation-rehearsal]
   workflow_dispatch:
 permissions:
   contents: read
@@ -102,7 +102,7 @@ jobs:
           docker exec "$ollama" ollama pull qwen2.5:3b
           docker exec "$ollama" ollama list
           pnpm showcase:qwen
-          pnpm showcase:backend >/tmp/ff-n8n-api.log 2>&1 &
+          FUNFARM_ENABLE_BUSINESS_AUTOMATION=true pnpm showcase:backend >/tmp/ff-n8n-api.log 2>&1 &
           api=$!
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5000/api/health >/dev/null 2>&1; then break; fi
