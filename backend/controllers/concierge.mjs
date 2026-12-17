@@ -5,8 +5,9 @@ import {detectLanguage,tr,LANGUAGES} from '../../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from '../services/concierge-chat.mjs';
 import {previewWhatsApp,validatePreview} from '../services/business-automation/whatsapp-preview.mjs';
 import {requireSyntheticGuest} from '../services/business-automation/lead-preferences.mjs';
+import {analyzeScenario,enhanceCampaign,requireSyntheticOperator,validateScenario,validateCampaign} from '../services/business-automation/ai-operations.mjs';
 import {fail,wrap} from '../utils/http.mjs';
-export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,rate}){
+export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,businessModel,rate}){
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
  let activeChat=false;
  const handleCapabilities=(_req,res)=>res.json({success:true,inventory:true,availability:enablePropertyDiscovery,model:!!conciergeModel,planner:conciergeModel?conciergePlanner:null,languages:LANGUAGES});
@@ -49,5 +50,21 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
   }catch(e){if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local concierge preview unavailable');}}
   finally{clearTimeout(timer);res.off('close',closed);activeChat=false;}
  });
- return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview};
+ // Shares the same model admission control as chat and WhatsApp preview.
+ const businessRun=(kind)=>wrap(async(req,res)=>{
+  assertTestOrderMode();
+  if(kind==='campaign'){requireSyntheticGuest(req.user);validateCampaign(req.body)}else{requireSyntheticOperator(req.user);validateScenario(req.body)}
+  if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
+  activeChat=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+  const closed=()=>controller.abort();res.once('close',closed);
+  try{
+   await rate('concierge-chat:'+String(req.user._id),8);await rate('concierge-chat-global',40);
+   const options={provider:businessModel,signal:controller.signal};
+   const result=kind==='campaign'?await enhanceCampaign(db,req.user,req.body,options):await analyzeScenario(db,req.user,req.body,options);
+   if(!res.destroyed&&!controller.signal.aborted)res.json({success:true,[kind==='campaign'?'preferences':'analysis']:result});
+  }catch(e){if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local business AI unavailable');}}
+  finally{clearTimeout(timer);res.off('close',closed);activeChat=false;}
+ });
+ return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview,campaign:businessRun('campaign'),analysis:businessRun('analysis')};
 }
