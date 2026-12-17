@@ -47,13 +47,17 @@ with sync_playwright() as p:
     preference = guest.request.patch(API + "/business/preferences", data={"revision":0,"city":"Nashik","followUp":False,"marketing":True}, headers={"Origin":BASE}, timeout=10000)
     assert preference.ok and preference.json()["preferences"]["revision"] == 1
     # Exercise the real shared Qwen planner through the synthetic channel preview.
-    result = guest.request.post(API + "/business/whatsapp/preview", data={"city":"Nashik","guests":8,"language":"en"}, headers={"Origin":BASE}, timeout=110000)
+    result = guest.request.post(API + "/business/concierge/remember", data={"city":"Nashik","guests":8,"language":"en"}, headers={"Origin":BASE}, timeout=110000)
     assert result.ok, "Local WhatsApp preview failed"
     preview = result.json()["preview"]
     assert preview["delivery"] == "disabled" and preview["source"] == "model_validated"
     assert [p["slug"] for p in preview["properties"]] == ["demo-sage-retreat"]
     assert not preview["availabilityChecked"]
-    print("PASS actual Qwen WhatsApp-style preview with no external delivery")
+    history = get(guest, "/business/concierge/history")["history"]
+    assert len(history["entries"]) == 1 and history["entries"][0]["matchCount"] == 1
+    assert guest.request.delete(API + "/business/concierge/history", headers={"Origin":BASE}, timeout=10000).ok
+    assert get(guest, "/business/concierge/history")["history"]["entries"] == []
+    print("PASS actual Qwen preview, explicit history save and deletion")
     page.goto(BASE + "/ai-assistant?lang=en")
     page.get_by_label("Your message", exact=True).fill("Find a farmhouse in Nashik with a pool for 12 guests, maximum 2000 rupees per hour.")
     page.get_by_role("button", name="Send", exact=True).click()
@@ -140,7 +144,15 @@ with sync_playwright() as p:
     owner_items = get(owner, "/workflows/inbox")["items"]
     assert len([x for x in owner_items if x["eventId"] == event_id and x["kind"] == "owner_booking_notice" and x.get("reservationId") == reservation]) == 1
     assert not any(x["kind"] == "test_receipt" for x in owner_items)
+    owner_control = get(owner, "/business/control")["control"]
+    assert owner_control["scope"] == "owner" and "crm" not in owner_control and "escalations" not in owner_control
+    assert owner.request.get(API + "/business/concierge/history").status == 403
     admin, ap = login("admin", "superadmin")
+    expect(ap.get_by_role("heading", name="AI Business Control Centre", exact=True)).to_be_visible()
+    control = get(admin, "/business/control")["control"]
+    assert control["scope"] == "platform" and "workflow" in control and "crm" in control
+    assert control["metrics"]["forecast"] is None
+    assert guest.request.get(API + "/business/control").status == 403
     expect(ap.get_by_role("heading", name="Automation control centre.", exact=True)).to_be_visible()
     # Delivery record is persisted before the tick finishes; wait for matching ack.
     deadline = time.monotonic() + 60

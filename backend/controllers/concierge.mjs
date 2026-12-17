@@ -6,6 +6,7 @@ import {validateChat,runConciergeChat} from '../services/concierge-chat.mjs';
 import {previewWhatsApp,validatePreview} from '../services/business-automation/whatsapp-preview.mjs';
 import {requireSyntheticGuest} from '../services/business-automation/lead-preferences.mjs';
 import {analyzeScenario,enhanceCampaign,requireSyntheticOperator,validateScenario,validateCampaign} from '../services/business-automation/ai-operations.mjs';
+import {beginHistory,saveHistory} from '../services/business-automation/concierge-history.mjs';
 import {fail,wrap} from '../utils/http.mjs';
 export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,businessModel,rate}){
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
@@ -37,7 +38,7 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
    if(!res.destroyed)res.write(JSON.stringify({type:'error',language,text:tr(language,'error')})+'\n');
   }finally{clearTimeout(timer);res.off('close',closed);activeChat=false;if(res.headersSent&&!res.destroyed)res.end();}
  });
- const preview=wrap(async(req,res)=>{
+ const previewRun=(remember=false)=>wrap(async(req,res)=>{
   assertTestOrderMode();requireSyntheticGuest(req.user);const input=validatePreview(req.body);
   if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
   activeChat=true;
@@ -45,8 +46,9 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
   const closed=()=>controller.abort();res.once('close',closed);
   try{
    await rate('concierge-chat:'+String(req.user._id),8);await rate('concierge-chat-global',40);
+   const generation=remember?await beginHistory(db,req.user):null;
    const result=await previewWhatsApp(db,req.user,input,{provider:conciergeModel,signal:controller.signal});
-   if(!res.destroyed&&!controller.signal.aborted)res.json({success:true,preview:result});
+   if(!res.destroyed&&!controller.signal.aborted){const history=remember&&result.source==='model_validated'?await saveHistory(db,req.user,input,result,generation):null;res.json({success:true,preview:result,...(history?{history}:{})});}
   }catch(e){if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local concierge preview unavailable');}}
   finally{clearTimeout(timer);res.off('close',closed);activeChat=false;}
  });
@@ -66,5 +68,5 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
   }catch(e){if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local business AI unavailable');}}
   finally{clearTimeout(timer);res.off('close',closed);activeChat=false;}
  });
- return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview,campaign:businessRun('campaign'),analysis:businessRun('analysis')};
+ return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview:previewRun(),remember:previewRun(true),campaign:businessRun('campaign'),analysis:businessRun('analysis')};
 }

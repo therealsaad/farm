@@ -71,5 +71,11 @@ test('all 59 route method/path pairs remain in their original order; disabled fe
  assert.deepEqual(routes(enabled),expected);
  const disabled=routes(createApp(config));assert.ok(disabled.some(([m,p])=>m==='get'&&p==='/api/health'));for(const [,p] of disabled)assert.ok(!p.startsWith('/internal/')&&!p.startsWith('/api/test/payments/')&&p!=='/api/concierge/chat'&&p!==WEBHOOK_PATH);
  assert.throws(()=>createApp({...config,enableTestCheckout:true}),/settlement/);
+ const business=createApp({...config,conciergeModel:{},workflowReceiverKey:'2'.repeat(64),schedulerKey:'3'.repeat(64),schedulerRelayKey:'4'.repeat(64),enableBusinessAutomation:true});
+ const businessRoutes=routes(business);
+ for(const [method,path] of [['get','/api/business/control'],['post','/api/business/control/acknowledge'],['get','/api/business/concierge/history'],['delete','/api/business/concierge/history'],['post','/api/business/concierge/remember']]){
+  assert.ok(businessRoutes.some(([m,p])=>m===method&&p===path));assert.ok(!disabled.some(([m,p])=>m===method&&p===path));
+ }
+
  }finally{if(oldEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldEnv;if(oldUri===undefined)delete process.env.MONGODB_URI;else process.env.MONGODB_URI=oldUri;}
 });
