@@ -1,7 +1,7 @@
 name: Integrated competition rehearsal
 on:
   push:
-    branches: [funfarm-v2-integrated-rehearsal, refactor/backend-modular-architecture, feat/business-automation-rehearsal]
+    branches: [funfarm-v2-integrated-rehearsal, refactor/backend-modular-architecture, feat/business-automation-rehearsal, feat/business-ai-decisions]
   workflow_dispatch:
 permissions:
   contents: read

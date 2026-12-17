@@ -44,6 +44,8 @@ with sync_playwright() as p:
     assert get(guest, "/reservations")["reservations"] == [], "Fresh fixture required"
     caps = get(guest, "/concierge/capabilities")
     assert caps["model"] is True and caps["planner"] == "structured"
+    preference = guest.request.patch(API + "/business/preferences", data={"revision":0,"city":"Nashik","followUp":False,"marketing":True}, headers={"Origin":BASE}, timeout=10000)
+    assert preference.ok and preference.json()["preferences"]["revision"] == 1
     # Exercise the real shared Qwen planner through the synthetic channel preview.
     result = guest.request.post(API + "/business/whatsapp/preview", data={"city":"Nashik","guests":8,"language":"en"}, headers={"Origin":BASE}, timeout=110000)
     assert result.ok, "Local WhatsApp preview failed"
@@ -116,6 +118,22 @@ with sync_playwright() as p:
     expect(link).to_have_attribute("href", checkout)
     link.click()
     expect(page.get_by_role("heading", name="Test receipt", exact=True)).to_be_visible()
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        current = get(guest, "/business/preferences")["preferences"]
+        if current["marketingDraft"]:
+            break
+        time.sleep(3)
+    assert current["marketingDraft"]["source"] == "rule_based", "Real n8n must create the consented draft first"
+    refined = guest.request.post(API + "/business/ai/campaign", data={"revision":1}, headers={"Origin":BASE}, timeout=110000)
+    assert refined.ok, "Local marketing template selection failed"
+    draft = refined.json()["preferences"]["marketingDraft"]
+    assert draft["source"] == "model_selected" and draft["status"] == "draft"
+    assert draft["inventorySignal"]["matchCount"] == 1
+    revoked = guest.request.patch(API + "/business/preferences", data={"revision":1,"city":"Nashik","followUp":False,"marketing":False}, headers={"Origin":BASE}, timeout=10000)
+    assert revoked.ok and revoked.json()["preferences"]["marketingDraft"] is None
+    assert guest.request.post(API + "/business/ai/campaign", data={"revision":1}, headers={"Origin":BASE}, timeout=10000).status == 409
+    print("PASS actual n8n draft, Qwen template selection and consent revocation")
     print("PASS actual n8n scheduled receipt matches the browser booking")
     owner, op = login("owner", "admin")
     expect(op.get_by_role("heading", name="New test booking recorded", exact=True)).to_be_visible()
@@ -134,6 +152,12 @@ with sync_playwright() as p:
     assert monitor["counts"]["delivered"] >= 1 and monitor["scheduler"]["state"] == "completed"
     assert guest.request.get(API + "/dashboard/automation").status == 403
     assert len([x for x in get(guest, "/workflows/inbox")["items"] if x["eventId"] == event_id and x["kind"] == "test_receipt"]) == 1
+    assert guest.request.post(API + "/business/ai/analysis", data={"task":"review","id":"mixed"}, headers={"Origin":BASE}, timeout=10000).status == 403
+    classification = admin.request.post(API + "/business/ai/analysis", data={"task":"review","id":"mixed"}, headers={"Origin":BASE}, timeout=110000)
+    assert classification.ok, "Business AI classification failed"
+    analysis = classification.json()["analysis"]
+    assert analysis["choice"] == "mixed" and analysis["requiresHumanReview"] and analysis["delivery"] == "disabled"
+    print("PASS real Qwen fictional review classification and operator isolation")
     print("PASS owner notification, admin scheduler acknowledgment and role isolation")
     assert not errors, "Uncaught browser error types: " + ", ".join(errors)
     browser.close()

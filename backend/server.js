@@ -42,8 +42,9 @@ try{
  const schedulerRelayKey=schedulerKey!==null?process.env.FUNFARM_N8N_RELAY_KEY:null;
  if(schedulerKey!==null&&process.env.FUNFARM_ENABLE_N8N_RELAY!=='true')throw Error('Enable local relay before scheduler');
  const enableBusinessAutomation=process.env.FUNFARM_ENABLE_BUSINESS_AUTOMATION==='true';
+ const businessModel=enableBusinessAutomation&&enableConcierge?(await import('./providers/ai/business-decisions.mjs')).createBusinessDecisionProvider({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'}):null;
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey,enableBusinessAutomation});
+ const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey,enableBusinessAutomation,businessModel});
  const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
  for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

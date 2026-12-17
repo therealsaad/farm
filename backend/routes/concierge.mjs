@@ -10,5 +10,6 @@ export function createConciergeRouter(context){
  if(conciergeModel)router.post('/api/concierge/chat',protect,controller.chat);
  if(conciergeModel&&context.enableBusinessAutomation)router.post('/api/business/whatsapp/preview',protect,controller.preview);
 
+ if(context.businessModel&&context.enableBusinessAutomation){router.post('/api/business/ai/campaign',protect,controller.campaign);router.post('/api/business/ai/analysis',protect,controller.analysis);}
  return router;
 }
