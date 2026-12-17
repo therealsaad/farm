@@ -30,6 +30,8 @@ try{
  const initial=(await request('/business/preferences',guestCookie)).data.preferences;
  assert.equal(initial.revision,0);assert.equal(initial.followUp,false);assert.equal(initial.marketing,false);
  await request('/business/preferences',ownerCookie,null,403);
+ await request('/business/operations',guestCookie,null,403);
+ await request('/business/operations',ownerCookie,null,403);
  const patch=async(body,expected=200)=>{const r=await fetch(api+'/business/preferences',{method:'PATCH',redirect:'error',signal:AbortSignal.timeout(10000),headers:{origin,cookie:guestCookie,'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,expected);return r.json()};
  await patch({revision:0,city:'Nashik',followUp:true,marketing:true,phone:'not-allowed'},400);
  const consent=(await patch({revision:0,city:'Nashik',followUp:true,marketing:true})).preferences;assert.equal(consent.revision,1);
@@ -65,6 +67,9 @@ try{
  assert.equal(await delivery.countDocuments({eventId:'daily-report:'+yesterday}),1);
  const drafts=(await request('/business/preferences',guestCookie)).data.preferences;
  assert.equal(drafts.followUpDraft.status,'draft');assert.equal(drafts.marketingDraft.status,'draft');assert.equal(drafts.followUpDraft.source,'rule_based');assert.equal(await db.collection('test_business_preferences').countDocuments({_id:guest._id}),1);
+ assert.equal(drafts.followUpDraft.inventorySignal.matchCount,1);
+ const operations=(await request('/business/operations',adminCookie)).data.operations;
+ assert.equal(operations.mode,'test');assert.equal(operations.pricing.length,3);assert.equal(operations.intelligence.optedInLeads,1);assert.equal(operations.intelligence.confirmed,1);assert.equal(operations.support.queues.technical_team,1);
  const revoked=(await patch({revision:1,city:'Nashik',followUp:false,marketing:false})).preferences;
  assert.equal(revoked.followUpDraft,null);assert.equal(revoked.marketingDraft,null);
  const stored=await db.collection('test_business_preferences').findOne({_id:guest._id});assert.equal(stored.followUpDraft,undefined);assert.equal(stored.marketingDraft,undefined);
