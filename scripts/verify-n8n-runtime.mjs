@@ -70,6 +70,16 @@ try{
  assert.equal(drafts.followUpDraft.inventorySignal.matchCount,1);
  const operations=(await request('/business/operations',adminCookie)).data.operations;
  assert.equal(operations.mode,'test');assert.equal(operations.pricing.length,3);assert.equal(operations.intelligence.optedInLeads,1);assert.equal(operations.intelligence.confirmed,1);assert.equal(operations.support.queues.technical_team,1);
+ const control=(await request('/business/control',adminCookie)).data.control;
+ assert.equal(control.scope,'platform');assert.equal(control.crm.cities.find(x=>x.city==='Nashik').followUp,1);assert.equal(control.metrics.forecast,null);
+ const ownerControl=(await request('/business/control',ownerCookie)).data.control;assert.equal(ownerControl.scope,'owner');assert.equal(ownerControl.crm,undefined);
+ await request('/business/control',guestCookie,null,403);
+ await request('/business/control/acknowledge',ownerCookie,{ticketId:support.id},403);
+ const ack=await Promise.all([request('/business/control/acknowledge',adminCookie,{ticketId:support.id}),request('/business/control/acknowledge',adminCookie,{ticketId:support.id})]);
+ assert.equal(ack[0].data.review.reviewedAt,ack[1].data.review.reviewedAt);assert.equal(ack[0].data.review.resolved,false);
+ const reviewed=(await request('/business/control',adminCookie)).data.control.escalations.items.find(t=>t.id===support.id);assert.ok(reviewed.reviewedAt);
+ const concurrent=await Promise.all(Array.from({length:6},()=>request('/business/control',adminCookie)));
+ assert.ok(concurrent.every(r=>r.data.control.scope==='platform'&&r.data.control.workflow.counts.delivered>=1));
  const revoked=(await patch({revision:1,city:'Nashik',followUp:false,marketing:false})).preferences;
  assert.equal(revoked.followUpDraft,null);assert.equal(revoked.marketingDraft,null);
  const stored=await db.collection('test_business_preferences').findOne({_id:guest._id});assert.equal(stored.followUpDraft,undefined);assert.equal(stored.marketingDraft,undefined);

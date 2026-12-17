@@ -36,6 +36,8 @@ export const collections={
  sessions:{validator:schema(['tokenHash','userId','expiresAt','createdAt'],{tokenHash:str,userId:oid,expiresAt:date,createdAt:date}),indexes:[[{tokenHash:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}],[{userId:1},{}]]},
  auth_rate_limits:{validator:schema(['key','count','expiresAt'],{key:str,count:int(1),expiresAt:date}),indexes:[[{key:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]]},
  test_business_preferences:{validator:schema(['_id','mode','revision','city','followUp','marketing','updatedAt'],{_id:oid,mode:state('test'),revision:int(1),city:str,followUp:{bsonType:'bool'},marketing:{bsonType:'bool'},updatedAt:date,followUpDraft:{bsonType:'object'},marketingDraft:{bsonType:'object'}}),indexes:[[{mode:1,updatedAt:1,_id:1},{}]]},
+ test_control_reviews:{validator:schema(['_id','mode','actorId','reviewedAt'],{_id:oid,mode:state('test'),actorId:oid,reviewedAt:date}),indexes:[]},
+ test_concierge_history:{validator:schema(['_id','mode','generation','expiresAt','entries'],{_id:oid,mode:state('test'),generation:str,expiresAt:date,entries:{bsonType:'array',maxItems:20,items:{bsonType:'object',required:['city','guests','language','matchCount','createdAt'],properties:{city:str,guests:int(1,100),language:state('en','hi','mr','hinglish'),matchCount:int(0,5),createdAt:date}}}}),indexes:[[{expiresAt:1},{expireAfterSeconds:0}]]},
  guest_locks:{validator:schema(['_id','version'],{_id:oid,version:int(0)}),indexes:[]}
 };
 export async function connectMongo(uri=process.env.MONGODB_URI){
