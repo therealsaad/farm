@@ -44,6 +44,14 @@ with sync_playwright() as p:
     assert get(guest, "/reservations")["reservations"] == [], "Fresh fixture required"
     caps = get(guest, "/concierge/capabilities")
     assert caps["model"] is True and caps["planner"] == "structured"
+    # Exercise the real shared Qwen planner through the synthetic channel preview.
+    result = guest.request.post(API + "/business/whatsapp/preview", data={"city":"Nashik","guests":8,"language":"en"}, headers={"Origin":BASE}, timeout=110000)
+    assert result.ok, "Local WhatsApp preview failed"
+    preview = result.json()["preview"]
+    assert preview["delivery"] == "disabled" and preview["source"] == "model_validated"
+    assert [p["slug"] for p in preview["properties"]] == ["demo-sage-retreat"]
+    assert not preview["availabilityChecked"]
+    print("PASS actual Qwen WhatsApp-style preview with no external delivery")
     page.goto(BASE + "/ai-assistant?lang=en")
     page.get_by_label("Your message", exact=True).fill("Find a farmhouse in Nashik with a pool for 12 guests, maximum 2000 rupees per hour.")
     page.get_by_role("button", name="Send", exact=True).click()

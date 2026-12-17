@@ -3,6 +3,8 @@ import {searchProperties,propertyDetail,publicPhoto,availability} from '../servi
 import {createConciergeTools} from '../services/concierge-tools.mjs';
 import {detectLanguage,tr,LANGUAGES} from '../../lib/concierge-language.mjs';
 import {validateChat,runConciergeChat} from '../services/concierge-chat.mjs';
+import {previewWhatsApp,validatePreview} from '../services/business-automation/whatsapp-preview.mjs';
+import {requireSyntheticGuest} from '../services/business-automation/lead-preferences.mjs';
 import {fail,wrap} from '../utils/http.mjs';
 export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,rate}){
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
@@ -34,5 +36,18 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
    if(!res.destroyed)res.write(JSON.stringify({type:'error',language,text:tr(language,'error')})+'\n');
   }finally{clearTimeout(timer);res.off('close',closed);activeChat=false;if(res.headersSent&&!res.destroyed)res.end();}
  });
- return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat};
+ const preview=wrap(async(req,res)=>{
+  assertTestOrderMode();requireSyntheticGuest(req.user);const input=validatePreview(req.body);
+  if(activeChat)throw fail(429,'Local model is busy. Try again shortly.');
+  activeChat=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
+  const closed=()=>controller.abort();res.once('close',closed);
+  try{
+   await rate('concierge-chat:'+String(req.user._id),8);await rate('concierge-chat-global',40);
+   const result=await previewWhatsApp(db,req.user,input,{provider:conciergeModel,signal:controller.signal});
+   if(!res.destroyed&&!controller.signal.aborted)res.json({success:true,preview:result});
+  }catch(e){if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local concierge preview unavailable');}}
+  finally{clearTimeout(timer);res.off('close',closed);activeChat=false;}
+ });
+ return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview};
 }

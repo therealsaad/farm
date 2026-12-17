@@ -1,5 +1,6 @@
 import {assertTestOrderMode} from '../test-payment-orders.mjs';
 import {fail} from '../../utils/http.mjs';
+import {fixtureInventory,leadSignal} from './signals.mjs';
 export const CITIES=Object.freeze(['Nashik','Igatpuri','Trimbakeshwar','Pune','Mumbai','Lonavala','Shirdi']);
 const guard=db=>{assertTestOrderMode();if(db.databaseName!=='funfarm_v2')throw Error('Unexpected database')};
 const collection=db=>db.collection('test_business_preferences');
@@ -39,9 +40,11 @@ export async function generateBusinessDrafts(db,now=new Date()){
  for(const row of rows){
   const guest=await db.collection('users').findOne({_id:row._id,showcaseFixture:true,role:'user',disabled:{$ne:true}},{projection:{_id:1}});
   if(!guest)continue;
+  const count=await db.collection('properties').countDocuments({...fixtureInventory,city:row.city},{limit:101,maxTimeMS:5000});
+  const signal=leadSignal(count);
   for(const kind of consentKeys){
    const field=kind+'Draft';if(!row[kind]||row[field])continue;
-   const result=await col.updateOne({_id:row._id,mode:'test',revision:row.revision,[kind]:true,[field]:{$exists:false}},{$set:{[field]:makeDraft(kind,row.city,now)}},{writeConcern:{w:'majority'}});
+   const result=await col.updateOne({_id:row._id,mode:'test',revision:row.revision,[kind]:true,[field]:{$exists:false}},{$set:{[field]:{...makeDraft(kind,row.city,now),inventorySignal:signal}}},{writeConcern:{w:'majority'}});
    if(result.modifiedCount){if(kind==='followUp')followUpDrafts++;else marketingDrafts++}
   }
  }
