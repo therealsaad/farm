@@ -9,7 +9,7 @@ if(preview){
 const nextConfig={
  images:{unoptimized:true},
  async rewrites(){return backend?[{source:'/api/funfarm/:path*',destination:backend.replace(/\/$/,'')+'/api/:path*'}]:[]},
- async redirects(){return preview?['/auth/:path*','/booking/:path*','/checkout/:path*','/dashboard/:path*','/owner/:path*','/ai-assistant','/explore-live','/contact','/farmhouse/:path*','/search'].map(source=>({source,destination:'/',permanent:false})):[]},
+ async redirects(){return preview?['/auth/:path*','/booking/:path*','/checkout/:path*','/dashboard/:path*','/owner/:path*','/ai-assistant','/explore-live','/contact','/farmhouse/:path*'].map(source=>({source,destination:'/',permanent:false})):[]},
  async headers(){return preview?[{source:'/:path*',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'Referrer-Policy',value:'no-referrer'},{key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Frame-Options',value:'DENY'}]}]:[]}
 };
 export default nextConfig;
