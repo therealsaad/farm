@@ -1,4 +1,6 @@
 import express from 'express';
+import {createRuntime} from './runtime/telemetry.mjs';
+import {createReadiness} from './runtime/readiness.mjs';
 import {validateAppConfig} from './config/app-config.mjs';
 import {createSessionMiddleware} from './middleware/auth.js';
 import {createRateLimiter} from './middleware/rate-limit.mjs';
@@ -23,8 +25,9 @@ import {createDashboardsRouter} from './routes/dashboards.mjs';
 export function createApp(options){
  const config=validateAppConfig(options);
  const app=express();
- const context={...config,...createSessionMiddleware(config),rate:createRateLimiter(config.db)};
- installHeaders(app);
+ const runtime=options.runtime??createRuntime(),readiness=createReadiness({db:config.db,runtime});app.locals.runtime=runtime;
+ const context={...config,...createSessionMiddleware(config),rate:createRateLimiter(config.db),runtime,readiness};
+ installHeaders(app,runtime);
  // Internal callbacks and signed raw webhooks must precede the browser JSON parser.
  app.use(createInternalWorkflowsRouter(context));
  app.use(createPaymentWebhookRouter(context));

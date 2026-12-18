@@ -169,6 +169,11 @@ with sync_playwright() as p:
     assert classification.ok, "Business AI classification failed"
     analysis = classification.json()["analysis"]
     assert analysis["choice"] == "mixed" and analysis["requiresHumanReview"] and analysis["delivery"] == "disabled"
+    expect(ap.get_by_role("heading", name="Runtime reliability", exact=True)).to_be_visible()
+    runtime = get(admin, "/dashboard/runtime")["runtime"]
+    assert runtime["databaseReady"] and runtime["model"]["completed"] >= 3
+    assert runtime["configured"]["localModel"] is True
+    assert guest.request.get(API + "/dashboard/runtime").status == 403
     print("PASS real Qwen fictional review classification and operator isolation")
     print("PASS owner notification, admin scheduler acknowledgment and role isolation")
     assert not errors, "Uncaught browser error types: " + ", ".join(errors)

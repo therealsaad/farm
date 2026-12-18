@@ -7,6 +7,8 @@ const expected=[["post",'/internal/test-workflows/receive'],
  ["post",'/internal/test-workflows/tick'],
  ["post",WEBHOOK_PATH],
  ["get",'/api/health'],
+ ["get",'/api/health/live'],
+ ["get",'/api/health/ready'],
  ["post",'/api/auth/register'],
  ["post",'/api/auth/login'],
  ["get",'/api/auth/verify'],
@@ -61,10 +63,11 @@ const expected=[["post",'/internal/test-workflows/receive'],
  ["post",'/api/workflows/support'],
  ["get",'/api/dashboard/analytics'],
  ["get",'/api/dashboard/automation'],
- ["get",'/api/management']];
+ ["get",'/api/management'],
+ ["get",'/api/dashboard/runtime']];
 function routes(app){return app.router.stack.flatMap(layer=>layer.handle?.stack??[layer]).filter(l=>l.route).flatMap(l=>Object.keys(l.route.methods).map(method=>[method,l.route.path]));}
 const db={databaseName:'funfarm_v2',collection:()=>({}),command:async()=>({ok:1})};
-test('all 59 route method/path pairs remain in their original order; disabled features remain unmounted',()=>{
+test('all baseline and runtime route method/path pairs remain in their original order; disabled features remain unmounted',()=>{
  const oldEnv=process.env.NODE_ENV,oldUri=process.env.MONGODB_URI;process.env.NODE_ENV='test';process.env.MONGODB_URI=LOCAL_TEST_URI;
  try{const config={db,client:{},frontendOrigin:'http://localhost:3000',secureCookies:false};
  const enabled=createApp({...config,enableTestPayments:true,testWebhookSecret:'1'.repeat(64),enableTestSettlement:true,enableTestCheckout:true,enableTestOperations:true,enableOwnerOnboarding:true,enableOwnerProperties:true,enablePropertyMedia:true,enablePropertyDiscovery:true,conciergeModel:{},externalPlaces:{},workflowReceiverKey:'2'.repeat(64),schedulerKey:'3'.repeat(64),schedulerRelayKey:'4'.repeat(64)});
