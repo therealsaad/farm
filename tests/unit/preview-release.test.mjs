@@ -17,3 +17,13 @@ test('preview startup rejects synthetic data and missing slug index',async()=>{
  await assert.rejects(()=>assertPreviewDatabase(db(null,[])));
  await assertPreviewDatabase(db(null,[{unique:true,key:{slug:1}}]));
 });
+
+test('frontend preview serves read-only search and keeps transaction redirects',async()=>{
+ const prev={...process.env};
+ try{
+  process.env.FUNFARM_RELEASE_MODE='preview';process.env.FUNFARM_API_ORIGIN='https://api.example.invalid';
+  const {default:config}=await import('../../next.config.mjs?preview-test');
+  const redirects=await config.redirects();assert.deepEqual(redirects.map(r=>r.source),['/auth/:path*','/booking/:path*','/checkout/:path*','/dashboard/:path*','/owner/:path*','/ai-assistant','/explore-live','/contact','/farmhouse/:path*']);
+  assert.ok(redirects.every(r=>r.destination==='/'&&!r.permanent));assert.equal((await config.headers())[0].headers.find(h=>h.key==='X-Robots-Tag').value,'noindex, nofollow');
+ }finally{for(const key of ['FUNFARM_RELEASE_MODE','FUNFARM_API_ORIGIN']){if(prev[key]===undefined)delete process.env[key];else process.env[key]=prev[key]}}
+});

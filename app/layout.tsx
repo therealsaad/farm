@@ -46,7 +46,7 @@ export default function RootLayout({
     <html lang="en" className={`${_dmSans.variable} ${_spaceMono.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-          <AuthProvider>
+          <AuthProvider preview={process.env.FUNFARM_RELEASE_MODE==='preview'}>
             {children}
             <RouteEntrance />
             <Toaster richColors position="top-right" />
