@@ -7,6 +7,7 @@ import {previewWhatsApp,validatePreview} from '../services/business-automation/w
 import {requireSyntheticGuest} from '../services/business-automation/lead-preferences.mjs';
 import {analyzeScenario,enhanceCampaign,requireSyntheticOperator,validateScenario,validateCampaign} from '../services/business-automation/ai-operations.mjs';
 import {beginHistory,saveHistory} from '../services/business-automation/concierge-history.mjs';
+import {acquireModelLease} from '../services/model-lease.mjs';
 import {fail,wrap} from '../utils/http.mjs';
 export function createConciergeController({db,enablePropertyDiscovery,conciergeModel,conciergePlanner,businessModel,rate,runtime}){
  const concierge=createConciergeTools(db,{availabilityEnabled:enablePropertyDiscovery});
@@ -21,12 +22,14 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
   assertTestOrderMode();
   const messages=validateChat(req.body),language=detectLanguage(messages,req.body.language??'auto');
   const release=runtime.acquireModel();if(!release)throw fail(429,'Local model is busy. Try again shortly.');
-  let outcome='completed';
+  let outcome='completed',lease;
+  const finishLease=async()=>{const held=lease;lease=null;if(held)await held.release().catch(()=>{});};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
   const closed=()=>controller.abort();res.once('close',closed);
   try{
    await rate('concierge-chat:'+String(req.user._id),8);
    await rate('concierge-chat-global',40);
+   lease=await acquireModelLease(db);if(!lease)throw fail(429,'Shared model is busy. Try again shortly.');controller.signal.throwIfAborted();
    res.set('Content-Type','application/x-ndjson; charset=utf-8');res.set('X-Accel-Buffering','no');res.flushHeaders();
    for await(const event of runConciergeChat({provider:conciergeModel,tools:concierge,messages,language,signal:controller.signal,availabilityEnabled:enablePropertyDiscovery})){
     if(res.destroyed||controller.signal.aborted)break;
@@ -35,37 +38,41 @@ export function createConciergeController({db,enablePropertyDiscovery,conciergeM
   }catch(e){outcome='failed';
    if(!res.headersSent)throw e;
    if(!res.destroyed)res.write(JSON.stringify({type:'error',language,text:tr(language,'error')})+'\n');
-  }finally{clearTimeout(timer);res.off('close',closed);release(controller.signal.aborted?'cancelled':outcome);if(res.headersSent&&!res.destroyed)res.end();}
+  }finally{clearTimeout(timer);res.off('close',closed);await finishLease();release(controller.signal.aborted?'cancelled':outcome);if(res.headersSent&&!res.destroyed)res.end();}
  });
  const previewRun=(remember=false)=>wrap(async(req,res)=>{
   assertTestOrderMode();requireSyntheticGuest(req.user);const input=validatePreview(req.body);
   const release=runtime.acquireModel();if(!release)throw fail(429,'Local model is busy. Try again shortly.');
-  let outcome='completed';
+  let outcome='completed',lease;
+  const finishLease=async()=>{const held=lease;lease=null;if(held)await held.release().catch(()=>{});};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
   const closed=()=>controller.abort();res.once('close',closed);
   try{
    await rate('concierge-chat:'+String(req.user._id),8);await rate('concierge-chat-global',40);
+   lease=await acquireModelLease(db);if(!lease)throw fail(429,'Shared model is busy. Try again shortly.');controller.signal.throwIfAborted();
    const generation=remember?await beginHistory(db,req.user):null;
    const result=await previewWhatsApp(db,req.user,input,{provider:conciergeModel,signal:controller.signal});
-   if(!res.destroyed&&!controller.signal.aborted){const history=remember&&result.source==='model_validated'?await saveHistory(db,req.user,input,result,generation):null;res.json({success:true,preview:result,...(history?{history}:{})});}
+   if(!res.destroyed&&!controller.signal.aborted){const history=remember&&result.source==='model_validated'?await saveHistory(db,req.user,input,result,generation):null;await finishLease();res.json({success:true,preview:result,...(history?{history}:{})});}
   }catch(e){outcome='failed';if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local concierge preview unavailable');}}
-  finally{clearTimeout(timer);res.off('close',closed);release(controller.signal.aborted?'cancelled':outcome);}
+  finally{clearTimeout(timer);res.off('close',closed);await finishLease();release(controller.signal.aborted?'cancelled':outcome);}
  });
  // Shares the same model admission control as chat and WhatsApp preview.
  const businessRun=(kind)=>wrap(async(req,res)=>{
   assertTestOrderMode();
   if(kind==='campaign'){requireSyntheticGuest(req.user);validateCampaign(req.body)}else{requireSyntheticOperator(req.user);validateScenario(req.body)}
   const release=runtime.acquireModel();if(!release)throw fail(429,'Local model is busy. Try again shortly.');
-  let outcome='completed';
+  let outcome='completed',lease;
+  const finishLease=async()=>{const held=lease;lease=null;if(held)await held.release().catch(()=>{});};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);
   const closed=()=>controller.abort();res.once('close',closed);
   try{
    await rate('concierge-chat:'+String(req.user._id),8);await rate('concierge-chat-global',40);
+   lease=await acquireModelLease(db);if(!lease)throw fail(429,'Shared model is busy. Try again shortly.');controller.signal.throwIfAborted();
    const options={provider:businessModel,signal:controller.signal};
    const result=kind==='campaign'?await enhanceCampaign(db,req.user,req.body,options):await analyzeScenario(db,req.user,req.body,options);
-   if(!res.destroyed&&!controller.signal.aborted)res.json({success:true,[kind==='campaign'?'preferences':'analysis']:result});
+   if(!res.destroyed&&!controller.signal.aborted){await finishLease();res.json({success:true,[kind==='campaign'?'preferences':'analysis']:result});}
   }catch(e){outcome='failed';if(!res.destroyed){if(e.status)throw e;throw fail(503,'Local business AI unavailable');}}
-  finally{clearTimeout(timer);res.off('close',closed);release(controller.signal.aborted?'cancelled':outcome);}
+  finally{clearTimeout(timer);res.off('close',closed);await finishLease();release(controller.signal.aborted?'cancelled':outcome);}
  });
  return {capabilities:handleCapabilities,tool:handleTool,chat:handleChat,preview:previewRun(),remember:previewRun(true),campaign:businessRun('campaign'),analysis:businessRun('analysis')};
 }
