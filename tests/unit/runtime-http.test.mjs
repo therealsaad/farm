@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import {createApp} from '../../backend/app.mjs';
+import {createRuntime} from '../../backend/runtime/telemetry.mjs';
+import {installHeaders,installErrorHandlers} from '../../backend/middleware/http.mjs';
+import {fail} from '../../backend/utils/http.mjs';
+const start=async app=>{const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));return {server,base:'http://127.0.0.1:'+server.address().port}};
+const close=server=>new Promise(r=>server.close(r));
+test('readiness failure is minimal; liveness survives and runtime requires login',async()=>{const db={databaseName:'funfarm_v2',collection:()=>({}),async command(){throw Error('private diagnostic')}};const {server,base}=await start(createApp({db,frontendOrigin:'http://localhost:3000',secureCookies:false}));try{const results=await Promise.all(Array.from({length:24},()=>fetch(base+'/api/health/ready')));for(const r of results){assert.equal(r.status,503);assert.deepEqual(await r.json(),{success:false});assert.ok(r.headers.get('x-request-id'))}assert.equal((await fetch(base+'/api/health/live')).status,200);assert.equal((await fetch(base+'/api/dashboard/runtime')).status,401)}finally{await close(server)}});
+test('overload, drain and sanitized 503',async()=>{const runtime=createRuntime({maxHttp:1}),app=express();installHeaders(app,runtime);let entered,finish;const began=new Promise(r=>{entered=r}),wait=new Promise(r=>{finish=r});app.get('/slow',async(_req,res)=>{entered();await wait;res.json({success:true})});app.get('/failure',(_req,_res,next)=>next(fail(503,'private credential')));installErrorHandlers(app);const {server,base}=await start(app);try{const first=fetch(base+'/slow');await began;assert.equal((await fetch(base+'/slow')).status,503);finish();assert.equal((await first).status,200);const err=await fetch(base+'/failure');assert.equal(err.status,503);assert.deepEqual(await err.json(),{success:false,message:'Service temporarily unavailable'});runtime.beginDrain();assert.equal((await fetch(base+'/slow')).status,503)}finally{finish();await close(server)}});

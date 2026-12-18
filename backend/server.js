@@ -2,13 +2,13 @@ import dotenv from 'dotenv';
 import {fileURLToPath} from 'node:url';
 import {connectMongo} from './db/mongo-foundation.mjs';
 import {createApp} from './app.mjs';
+import {readRuntimeEnvironment} from './config/runtime-environment.mjs';
+import {configureHttpServer,createShutdown} from './runtime/lifecycle.mjs';
 dotenv.config({path:fileURLToPath(new URL('./.env',import.meta.url))});
 dotenv.config();
-const production=process.env.NODE_ENV==='production';
 let client;
 try{
- const origin=process.env.FRONTEND_URL||(!production?'http://localhost:3000':null);
- if(!origin||(production&&!origin.startsWith('https://')))throw Error('Configure HTTPS FRONTEND_URL');
+ const {production,frontendOrigin,port,host}=readRuntimeEnvironment(process.env);
  const enableTestPayments=process.env.FUNFARM_ENABLE_TEST_PAYMENTS==='true';
  if(enableTestPayments){const {assertTestOrderMode}=await import('./services/test-payment-orders.mjs');assertTestOrderMode();}
  const enableTestWebhooks=process.env.FUNFARM_ENABLE_TEST_WEBHOOKS==='true';
@@ -44,7 +44,9 @@ try{
  const enableBusinessAutomation=process.env.FUNFARM_ENABLE_BUSINESS_AUTOMATION==='true';
  const businessModel=enableBusinessAutomation&&enableConcierge?(await import('./providers/ai/business-decisions.mjs')).createBusinessDecisionProvider({model:process.env.FUNFARM_OLLAMA_MODEL||'qwen2.5:1.5b'}):null;
  const connection=await connectMongo();client=connection.client;
- const app=createApp({...connection,frontendOrigin:new URL(origin).origin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey,enableBusinessAutomation,businessModel});
- const server=app.listen(Number(process.env.PORT||5000),(enableTestPayments||enableOwnerOnboarding||enableConcierge||workflowReceiverKey!==null)?'127.0.0.1':'0.0.0.0',()=>console.log('FunFarm API ready'));
- for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>server.close(async()=>{await client.close();process.exit(0);}));
+ const app=createApp({...connection,frontendOrigin,secureCookies:production,enableTestPayments,testWebhookSecret,enableTestSettlement,enableTestCheckout,enableTestOperations,enableOwnerOnboarding,enableOwnerProperties,enablePropertyMedia,enablePropertyDiscovery,conciergeModel,conciergePlanner:process.env.FUNFARM_CONCIERGE_PLANNER||'native',externalPlaces,workflowReceiverKey,schedulerKey,schedulerRelayKey,enableBusinessAutomation,businessModel});
+ const server=configureHttpServer(app.listen(port,host));
+ await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)});console.log('FunFarm API ready');
+ const shutdown=createShutdown({server,client,runtime:app.locals.runtime});
+ for(const sig of ['SIGINT','SIGTERM'])process.once(sig,()=>{shutdown().then(({forced})=>{console.log(forced?'API forced drain completed':'API drain completed');process.exitCode=0}).catch(()=>{console.error('API drain failed');process.exitCode=1})});
 }catch(error){console.error('API startup failed:',error.name);await client?.close();process.exitCode=1;}

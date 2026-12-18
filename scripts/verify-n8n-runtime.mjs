@@ -26,6 +26,12 @@ try{
  assert.ok(guest&&property);
  phase='real sandbox checkout';
  const guestCookie=await login('guest'),ownerCookie=await login('owner'),adminCookie=await login('admin');
+ phase='runtime readiness and telemetry';
+ const probes=await Promise.all(Array.from({length:24},()=>fetch(api+'/health/ready',{signal:AbortSignal.timeout(10000)})));
+ for(const p of probes){assert.equal(p.status,200);assert.equal((await p.json()).success,true);assert.ok(p.headers.get('x-request-id'))}
+ await request('/dashboard/runtime',guestCookie,null,403);
+ const runtime=(await request('/dashboard/runtime',adminCookie)).data.runtime;
+ assert.equal(runtime.databaseReady,true);assert.equal(runtime.scope,'single_process');assert.ok(runtime.http.completed>=24);assert.equal(runtime.configured.scheduler,true);
  phase='business consent and role isolation';
  const initial=(await request('/business/preferences',guestCookie)).data.preferences;
  assert.equal(initial.revision,0);assert.equal(initial.followUp,false);assert.equal(initial.marketing,false);
