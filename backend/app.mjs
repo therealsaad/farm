@@ -1,4 +1,5 @@
 import express from 'express';
+import {installPreviewGate} from './runtime/preview-release.mjs';
 import {createRuntime} from './runtime/telemetry.mjs';
 import {createReadiness} from './runtime/readiness.mjs';
 import {validateAppConfig} from './config/app-config.mjs';
@@ -26,8 +27,9 @@ export function createApp(options){
  const config=validateAppConfig(options);
  const app=express();
  const runtime=options.runtime??createRuntime(),readiness=createReadiness({db:config.db,runtime});app.locals.runtime=runtime;
- const context={...config,...createSessionMiddleware(config),rate:createRateLimiter(config.db),runtime,readiness};
+ const context={...config,releaseMode:options.releaseMode,...createSessionMiddleware(config),rate:createRateLimiter(config.db),runtime,readiness};
  installHeaders(app,runtime);
+ if(options.releaseMode==='preview')installPreviewGate(app);
  // Internal callbacks and signed raw webhooks must precede the browser JSON parser.
  app.use(createInternalWorkflowsRouter(context));
  app.use(createPaymentWebhookRouter(context));

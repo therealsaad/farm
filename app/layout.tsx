@@ -50,7 +50,7 @@ export default function RootLayout({
             {children}
             <RouteEntrance />
             <Toaster richColors position="top-right" />
-            {process.env.NEXT_PUBLIC_FUNFARM_ANALYTICS === 'true' && <Analytics />}
+            {process.env.FUNFARM_RELEASE_MODE !== 'preview' && process.env.NEXT_PUBLIC_FUNFARM_ANALYTICS === 'true' && <Analytics />}
           </AuthProvider>
         </ThemeProvider>
       </body>

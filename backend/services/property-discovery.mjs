@@ -14,8 +14,8 @@ async function approvedPhotos(db,pids){
  const rows=await db.collection('property_media').find({propertyId:{$in:pids},status:'approved'},{projection:{propertyId:1,width:1,height:1}}).sort({_id:1}).toArray();
  const map=new Map();for(const row of rows){const key=String(row.propertyId);if(!map.has(key))map.set(key,[]);const items=map.get(key);if(items.length<12)items.push({id:String(row._id),width:row.width,height:row.height});}return map;
 }
-export async function searchProperties(db,q,enabled){
- const f=publicFilter(enabled);
+export async function searchProperties(db,q,enabled,{preview=false}={}){
+ const f=preview?{status:'published',publicationMode:'live',showcaseFixture:{$ne:true},archivedAt:{$exists:false}}:publicFilter(enabled);
  if(q.city!==undefined)f.city=string(q.city,100);
  if(q.q!==undefined){const re=new RegExp(escapeRegex(string(q.q,80)),'i');f.$or=[{name:re},{city:re}];}
  if(q.guests!==undefined)f.maxGuests={$gte:integer(q.guests,1,1000)};
