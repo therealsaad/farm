@@ -1,3 +1,4 @@
+import LaunchPreview from '@/components/home/launch-preview';
 import Link from 'next/link';
 import {ArrowUpRight,AudioLines,CalendarCheck,MapPin,Images,Compass} from 'lucide-react';
 import FernCharacter from '@/components/fern-character';
@@ -15,6 +16,7 @@ const destinations=[
 ];
 const languages=[['English','en','Find my getaway'],['हिन्दी','hi','अपनी पसंद की जगह खोजें'],['मराठी','mr','आवडीचे ठिकाण शोधा'],['Hinglish','hinglish','Mera getaway dhundo']];
 export default function HomePage(){
+ if(process.env.FUNFARM_RELEASE_MODE==='preview')return <LaunchPreview/>;
  return <><a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[80] focus:bg-background focus:p-4">Skip to content</a><Navbar/><main id="main-content" className="pt-[72px]">
  <CinematicHero/>
  <section id="destinations" className="ff-shell py-16 sm:py-24"><div className="grid gap-4 md:grid-cols-2 md:items-end"><div><p className="ff-kicker text-muted-foreground">01 / Places to explore</p><h2 className="ff-display mt-4 text-[clamp(2.8rem,6vw,5rem)]">Somewhere<br/>worth slowing down.</h2></div><p className="max-w-md text-muted-foreground md:justify-self-end">Pick a destination to explore real Google Maps listings or check published FunFarm inventory. These original illustrations set the mood; they do not represent actual properties.</p></div>

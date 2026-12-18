@@ -1,0 +1,10 @@
+.git
+**/node_modules
+.next
+.vercel
+.showcase
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.log

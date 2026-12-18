@@ -1,7 +1,7 @@
 import {searchProperties,propertyDetail,publicPhoto,availability} from '../services/property-discovery.mjs';
 import {wrap} from '../utils/http.mjs';
-export function createPropertiesController({db,enablePropertyDiscovery}){
- const handleSearch=wrap(async(req,res)=>res.json({success:true,...await searchProperties(db,req.query,enablePropertyDiscovery)}));
+export function createPropertiesController({db,enablePropertyDiscovery,releaseMode}){
+ const handleSearch=wrap(async(req,res)=>res.json({success:true,...await searchProperties(db,req.query,enablePropertyDiscovery,{preview:releaseMode==='preview'})}));
  const handleDetail=wrap(async(req,res)=>res.json({success:true,property:await propertyDetail(db,req.params.slug,enablePropertyDiscovery)}));
  const handleAvailability=wrap(async(req,res)=>res.json({success:true,...await availability(db,req.params.slug,req.query,enablePropertyDiscovery)}));
  const handlePhoto=wrap(async(req,res)=>{
