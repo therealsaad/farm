@@ -11,7 +11,7 @@ const _dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 const _spaceMono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-space-mono" });
 
 export const metadata: Metadata = {
-  title: { default: 'FunFarm — A little closer to nature', template: '%s | FunFarm' },
+  title: { default: 'FunFarm — Find your perfect farmhouse getaway', template: '%s | FunFarm' },
   description: 'Explore countryside retreats, discover properties with a multilingual concierge and check FunFarm inventory.',
   icons: {
     icon: [
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f7f4eb' }, { media: '(prefers-color-scheme: dark)', color: '#101e19' }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#fafaf9' }, { media: '(prefers-color-scheme: dark)', color: '#14251e' }],
   userScalable: true,
 }
 
