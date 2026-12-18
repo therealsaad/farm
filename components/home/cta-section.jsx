@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Leaf, Sparkles } from "lucide-react";
 
-export default function CTASection() {
+export default function CTASection({preview=false}) {
   return (
     <section className="py-20 bg-primary">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
@@ -14,11 +14,10 @@ export default function CTASection() {
             Own a Farmhouse? List It on FunFarm
           </h2>
           <p className="mt-4 text-primary-foreground/80 max-w-md leading-relaxed">
-            Join 89+ farmhouse owners earning through our platform. Get AI-powered
-            insights, automated booking management, and reach thousands of guests.
+            {preview?'Owner onboarding is not available in this preview. Explore the published catalog in the meantime.':'Apply to publish your farmhouse through the owner onboarding process.'}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/dashboard/admin">
+            {!preview&&<Link href="/owner/apply">
               <Button
                 size="lg"
                 className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 gap-2"
@@ -26,7 +25,7 @@ export default function CTASection() {
                 List Your Farmhouse
                 <ArrowRight className="h-4 w-4" />
               </Button>
-            </Link>
+            </Link>}
             <Link href="/search">
               <Button
                 size="lg"

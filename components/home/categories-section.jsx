@@ -12,7 +12,7 @@ import {
   Music,
   Heart,
 } from "lucide-react";
-import { categories } from "@/lib/data";
+const categories=[{name:"Swimming Pool",icon:"waves",filter:"amenity=pool"},{name:"Sports & Turf",icon:"trophy",filter:"amenity=outdoor_games"},{name:"Garden Estates",icon:"trees",filter:"amenity=garden"},{name:"Luxury Villas",icon:"crown",filter:"type=villa"},{name:"Pet Friendly",icon:"paw-print",filter:"amenity=pet_friendly"},{name:"Indoor Games",icon:"fish",filter:"amenity=indoor_games"},{name:"Barbecue",icon:"music",filter:"amenity=barbecue"},{name:"Family Farms",icon:"heart",filter:"type=farmhouse"}];
 
 const iconMap = {
   waves: Waves,
@@ -34,7 +34,7 @@ export default function CategoriesSection() {
             Browse by Category
           </h2>
           <p className="mt-3 text-muted-foreground max-w-md mx-auto">
-            Find farmhouses tailored to your needs with AI-curated collections.
+            Find farmhouses tailored to your needs by property type and amenities.
           </p>
         </div>
 
@@ -42,7 +42,7 @@ export default function CategoriesSection() {
           {categories.map((cat) => {
             const Icon = iconMap[cat.icon] || Heart;
             return (
-              <Link key={cat.name} href="/search">
+              <Link key={cat.name} href={"/search?"+cat.filter}>
                 <Card className="group cursor-pointer border-border bg-card transition-all hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5">
                   <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
@@ -53,7 +53,7 @@ export default function CategoriesSection() {
                         {cat.name}
                       </h3>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {cat.count} properties
+                        Explore
                       </p>
                     </div>
                   </CardContent>

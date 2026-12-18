@@ -3,35 +3,35 @@ import { Search, CalendarCheck, PartyPopper, Bot } from "lucide-react";
 const steps = [
   {
     icon: Search,
-    title: "AI-Powered Search",
+    title: "Find a farmhouse",
     description:
-      "Tell our AI what you are looking for - location, budget, amenities, or even a vibe. It finds the perfect match instantly.",
+      "Search by location, budget and amenities to browse published listings.",
     step: "01",
   },
   {
     icon: Bot,
-    title: "Smart Recommendations",
+    title: "Explore the details",
     description:
-      "Our AI analyzes 50+ factors including reviews, location proximity, and your preferences to suggest the best options.",
+      "Compare property features and guest capacity.",
     step: "02",
   },
   {
     icon: CalendarCheck,
-    title: "Instant Booking",
+    title: "Plan your stay",
     description:
-      "Pick your date, select add-ons like catering & decorations, and book instantly. Get confirmation in seconds.",
+      "Choose the dates and group size for your getaway when reservations are available.",
     step: "03",
   },
   {
     icon: PartyPopper,
     title: "Enjoy Your Stay",
     description:
-      "Arrive and enjoy! Get AI-powered tips, directions, and local recommendations. Rate and share your experience.",
+      "Enjoy the countryside at your own pace.",
     step: "04",
   },
 ];
 
-export default function HowItWorks() {
+export default function HowItWorks({preview=false}) {
   return (
     <section id="how-it-works" className="py-20 bg-background">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
@@ -40,7 +40,7 @@ export default function HowItWorks() {
             How FunFarm Works
           </h2>
           <p className="mt-3 text-muted-foreground max-w-md mx-auto">
-            From discovery to doorstep in 4 simple steps, powered by AI.
+            {preview?'Explore the marketplace today. Reservations are not available in preview.':'From discovery to doorstep in four simple steps.'}
           </p>
         </div>
 
